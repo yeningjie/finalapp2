@@ -12,21 +12,13 @@
 * **本地持久化**：所有增删改即时写入本地存储，退出 App、杀进程后重开数据仍在
 * **离线可用**：不申请网络权限，所有数据只存在手机本地
 
-## 界面预览
-
-> 以下为浏览器原型截图；App 内会去掉预览工具栏并全屏显示。
-
-| 今日复习 | 六级单词 | 术语库 |
-| :---: | :---: | :---: |
-| ![今日复习](screenshots/screen_today.jpg) | ![六级单词](screenshots/screen_words.jpg) | ![术语库](screenshots/screen_terms.jpg) |
-
 ## 下载安装
 
 **Android**：扫码直接下载 APK，或从 [Releases](https://github.com/yeningjie/finalapp2/releases/latest) 下载。
 
-[![Android APK 下载二维码](screenshots/download_qr.png)](https://github.com/yeningjie/finalapp2/releases/download/v1.0/yiquxian.apk)
+[![Android APK 下载二维码](screenshots/download_qr.png)](https://github.com/yeningjie/finalapp2/releases/download/v1.1/yiquxian.apk)
 
-直接下载：[yiquxian.apk](https://github.com/yeningjie/finalapp2/releases/download/v1.0/yiquxian.apk)
+直接下载：[yiquxian.apk](https://github.com/yeningjie/finalapp2/releases/download/v1.1/yiquxian.apk)
 
 扫码后若微信拦截下载，请点右上角菜单 →「在浏览器打开」，下载后点击安装（需允许安装未知来源应用）。
 
@@ -43,8 +35,6 @@
 # 产物
 app/build/outputs/apk/debug/app-debug.apk
 ```
-
-要求 Android 7.0（API 24）及以上。
 
 ## 技术说明
 
@@ -63,4 +53,4 @@ app/build/outputs/apk/debug/app-debug.apk
 
 本应用不申请网络权限，不收集、不上传任何数据。所有内容仅保存在设备本地，卸载应用即清除。
 
-包名：`com.yeningjie.yiquxian`　版本：`1.0`
+包名：`com.yeningjie.yiquxian`　版本：`1.1`

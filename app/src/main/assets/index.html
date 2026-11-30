@@ -1249,7 +1249,7 @@ html.app-mode #notifyTile{display:none}
               </div>
               <div class="tile-main">
                 <div class="item-title">关于忆曲线</div>
-                <div class="item-sub">版本 1.0 · 离线复习提醒</div>
+                <div class="item-sub">版本 1.1 · 离线复习提醒</div>
               </div>
               <span class="chev">›</span>
             </div>
@@ -1502,12 +1502,6 @@ function saveDemo(msg){
 
 /* ================= 诗词集 ================= */
 var POEM_KEY = 'yiquxian.poems.v1';
-var DEFAULT_POEM = {
-  id: 'poem-seed-rumengling',
-  title: '《如梦令·常记溪亭日暮》',
-  author: '李清照',
-  content: '常记溪亭日暮，沉醉不知归路。\n兴尽晚回舟，误入藕花深处。\n争渡，争渡，惊起一滩鸥鹭。'
-};
 var poems = loadPoems();
 var currentPoemId = null;
 var editingPoemId = null;
@@ -1517,14 +1511,15 @@ function loadPoems(){
     var raw = localStorage.getItem(POEM_KEY);
     if(raw !== null){
       var arr = JSON.parse(raw);
-      if(Array.isArray(arr)) return arr;
+      if(Array.isArray(arr)){
+        var cleaned = arr.filter(function(p){ return p.id !== 'poem-seed-rumengling'; });
+        if(cleaned.length !== arr.length){ localStorage.setItem(POEM_KEY, JSON.stringify(cleaned)); }
+        return cleaned;
+      }
     }
-  }catch(err){
-    console.warn(err);
-  }
-  var seed = [DEFAULT_POEM];
-  try{ localStorage.setItem(POEM_KEY, JSON.stringify(seed)); }catch(err){ console.warn(err); }
-  return seed;
+  }catch(err){ console.warn(err); }
+  try{ localStorage.setItem(POEM_KEY, '[]'); }catch(err){ console.warn(err); }
+  return [];
 }
 function savePoems(){
   localStorage.setItem(POEM_KEY, JSON.stringify(poems));
@@ -1772,44 +1767,20 @@ function addDaysISO(s, n){ var d = fromISO(s); d.setDate(d.getDate() + n); retur
 function diffISO(a, b){ return Math.round((fromISO(b) - fromISO(a)) / 86400000); }
 function fmtMDISO(s){ var d = fromISO(s); return (d.getMonth() + 1) + '月' + d.getDate() + '日'; }
 
-function seedWordGroups(){
-  var t = todayISO();
-  return [
-    { id: 'wg-seed-3', date: addDaysISO(t, -1), no: 3, step: 0, reviewedOn: null, words: [
-      { w: 'ambiguous', p: '/æmˈbɪɡjuəs/', m: 'adj. 模棱两可的；含糊不清的', e: '' },
-      { w: 'deteriorate', p: '/dɪˈtɪəriəreɪt/', m: 'v. 恶化；退化', e: '' },
-      { w: 'discrepancy', p: '/dɪsˈkrepənsi/', m: 'n. 差异；不一致', e: '' },
-      { w: 'coherent', p: '/kəʊˈhɪərənt/', m: 'adj. 连贯的；条理清楚的', e: '' },
-      { w: 'inevitable', p: '/ɪnˈevɪtəbl/', m: 'adj. 不可避免的', e: '' },
-      { w: 'profound', p: '/prəˈfaʊnd/', m: 'adj. 深刻的；深远的', e: '' },
-      { w: 'reluctant', p: '/rɪˈlʌktənt/', m: 'adj. 不情愿的', e: '' },
-      { w: 'subtle', p: '/ˈsʌtl/', m: 'adj. 微妙的；不易察觉的', e: '' },
-      { w: 'vulnerable', p: '/ˈvʌlnərəbl/', m: 'adj. 脆弱的', e: '' },
-      { w: 'withstand', p: '/wɪðˈstænd/', m: 'v. 承受；抵挡', e: '' }
-    ]},
-    { id: 'wg-seed-2', date: addDaysISO(t, -3), no: 2, step: 1, reviewedOn: null, words: [
-      { w: 'accumulate', p: '/əˈkjuːmjəleɪt/', m: 'v. 积累', e: '' },
-      { w: 'compromise', p: '/ˈkɒmprəmaɪz/', m: 'n. 妥协；折中', e: '' },
-      { w: 'eliminate', p: '/ɪˈlɪmɪneɪt/', m: 'v. 消除', e: '' },
-      { w: 'fluctuate', p: '/ˈflʌktʃueɪt/', m: 'v. 波动', e: '' },
-      { w: 'hypothesis', p: '/haɪˈpɒθəsɪs/', m: 'n. 假设', e: '' },
-      { w: 'indicate', p: '/ˈɪndɪkeɪt/', m: 'v. 表明', e: '' },
-      { w: 'justify', p: '/ˈdʒʌstɪfaɪ/', m: 'v. 证明…合理', e: '' },
-      { w: 'modify', p: '/ˈmɒdɪfaɪ/', m: 'v. 修改；调整', e: '' }
-    ]}
-  ];
-}
 function loadWordGroups(){
   try{
     var raw = localStorage.getItem(GROUP_KEY);
     if(raw !== null){
       var arr = JSON.parse(raw);
-      if(Array.isArray(arr)) return arr;
+      if(Array.isArray(arr)){
+        var cleaned = arr.filter(function(g){ return g.id !== 'wg-seed-3' && g.id !== 'wg-seed-2'; });
+        if(cleaned.length !== arr.length){ localStorage.setItem(GROUP_KEY, JSON.stringify(cleaned)); }
+        return cleaned;
+      }
     }
   }catch(err){ console.warn(err); }
-  var seed = seedWordGroups();
-  try{ localStorage.setItem(GROUP_KEY, JSON.stringify(seed)); }catch(err){ console.warn(err); }
-  return seed;
+  try{ localStorage.setItem(GROUP_KEY, '[]'); }catch(err){ console.warn(err); }
+  return [];
 }
 function saveGroups(){ localStorage.setItem(GROUP_KEY, JSON.stringify(groups)); }
 function findGroup(id){
@@ -2329,27 +2300,22 @@ var termQuery = '';
 var currentTermId = null;
 var editingTermId = null;
 
-function seedTerms(){
-  return [
-    { id: 'term-tcp', abbr: 'TCP', full: 'Transmission Control Protocol', cn: '传输控制协议',
-      desc: '面向连接、可靠传输的传输层协议。通过三次握手建立连接、四次挥手断开，常用于网页、邮件等需要可靠传输的场景。' },
-    { id: 'term-api', abbr: 'API', full: 'Application Programming Interface', cn: '应用程序编程接口',
-      desc: '软件之间约定好的调用方式。前端调用后端、使用第三方服务、调用系统能力时都会接触 API。' },
-    { id: 'term-acid', abbr: 'ACID', full: 'Atomicity, Consistency, Isolation, Durability', cn: '事务的四大特性',
-      desc: '原子性、一致性、隔离性、持久性，是数据库事务正确执行的四个基本要素。' }
-  ];
-}
 function loadTerms(){
   try{
     var raw = localStorage.getItem(TERM_KEY);
     if(raw !== null){
       var arr = JSON.parse(raw);
-      if(Array.isArray(arr)) return arr;
+      if(Array.isArray(arr)){
+        var cleaned = arr.filter(function(t){
+          return t.id !== 'term-tcp' && t.id !== 'term-api' && t.id !== 'term-acid';
+        });
+        if(cleaned.length !== arr.length){ localStorage.setItem(TERM_KEY, JSON.stringify(cleaned)); }
+        return cleaned;
+      }
     }
   }catch(err){ console.warn(err); }
-  var seed = seedTerms();
-  try{ localStorage.setItem(TERM_KEY, JSON.stringify(seed)); }catch(err){ console.warn(err); }
-  return seed;
+  try{ localStorage.setItem(TERM_KEY, '[]'); }catch(err){ console.warn(err); }
+  return [];
 }
 function saveTerms(){
   try{ localStorage.setItem(TERM_KEY, JSON.stringify(terms)); }catch(err){ console.warn(err); }
@@ -2555,50 +2521,21 @@ function subjectChipClass(s){
   if(s.id === 'english') return 'chip primary';
   return 'chip';
 }
-function seedKnowledge(){
-  return [
-    {
-      id: 'data', name: '数据结构', examISO: '2026-12-16',
-      points: [
-        { id: 'hash', title: '哈希表冲突处理', note: '开放定址法与链地址法的区别；装填因子对查找性能的影响。', anchorISO: addDaysISO(todayISO(), -1), step: 0, postponedTo: null, doneCount: 0, forgotCount: 0, lastReviewed: null },
-        { id: 'sort', title: '常见排序算法的复杂度', note: '快排平均 O(n log n)，最坏 O(n²)；归并排序要能手写。', anchorISO: addDaysISO(todayISO(), -4), step: 2, postponedTo: null, doneCount: 2, forgotCount: 0, lastReviewed: null },
-        { id: 'tree', title: '二叉树的前中后序遍历', note: '递归与迭代写法都要会，注意遍历顺序。', anchorISO: addDaysISO(todayISO(), -20), step: 7, postponedTo: null, doneCount: 7, forgotCount: 0, lastReviewed: null }
-      ]
-    },
-    {
-      id: 'math', name: '高等数学', examISO: '2026-12-30',
-      points: [
-        { id: 'taylor', title: '泰勒展开', note: '常用函数的展开式要背：e^x、sin x、ln(1+x)。', anchorISO: addDaysISO(todayISO(), -3), step: 1, postponedTo: null, doneCount: 1, forgotCount: 0, lastReviewed: null },
-        { id: 'fourier', title: '傅里叶变换的基本性质', note: '线性、时移、频移；与拉普拉斯变换的区别。', anchorISO: addDaysISO(todayISO(), -4), step: 2, postponedTo: null, doneCount: 2, forgotCount: 0, lastReviewed: null },
-        { id: 'double', title: '二重积分的极坐标变换', note: '注意雅可比行列式 r；积分限的确定。', anchorISO: addDaysISO(todayISO(), -4), step: 1, postponedTo: null, doneCount: 1, forgotCount: 0, lastReviewed: null }
-      ]
-    },
-    {
-      id: 'english', name: '大学英语', examISO: '2026-12-04',
-      points: [
-        { id: 'inversion', title: '倒装句', note: '否定词提前引起部分倒装；only + 状语置于句首。', anchorISO: addDaysISO(todayISO(), -2), step: 1, postponedTo: null, doneCount: 1, forgotCount: 0, lastReviewed: null },
-        { id: 'subjunctive', title: '虚拟语气', note: '与现在 / 过去 / 将来事实相反的三种结构。', anchorISO: todayISO(), step: 0, postponedTo: null, doneCount: 0, forgotCount: 0, lastReviewed: null }
-      ]
-    },
-    {
-      id: 'history', name: '中国近现代史纲要', examISO: '2026-11-26',
-      points: [
-        { id: 'revolution', title: '辛亥革命', note: '时间、纲领、历史意义。', anchorISO: addDaysISO(todayISO(), -40), step: 7, postponedTo: null, doneCount: 7, forgotCount: 0, lastReviewed: null }
-      ]
-    }
-  ];
-}
 function loadKnowledge(){
   try{
     var raw = localStorage.getItem(KNOW_KEY);
     if(raw !== null){
       var arr = JSON.parse(raw);
-      if(Array.isArray(arr) && arr.length) return arr;
+      if(Array.isArray(arr)){
+        var demoIds = ['data', 'math', 'english', 'history'];
+        var cleaned = arr.filter(function(s){ return demoIds.indexOf(s.id) === -1; });
+        if(cleaned.length !== arr.length){ localStorage.setItem(KNOW_KEY, JSON.stringify(cleaned)); }
+        return cleaned;
+      }
     }
   }catch(err){ console.warn(err); }
-  var seed = seedKnowledge();
-  try{ localStorage.setItem(KNOW_KEY, JSON.stringify(seed)); }catch(err){ console.warn(err); }
-  return seed;
+  try{ localStorage.setItem(KNOW_KEY, '[]'); }catch(err){ console.warn(err); }
+  return [];
 }
 function saveKnowledge(){ localStorage.setItem(KNOW_KEY, JSON.stringify(subjects)); }
 
@@ -3323,7 +3260,7 @@ $('#datePickerOverlay').addEventListener('click', function(e){
 });
 
 function resetDemoData(){
-  if(!confirm('清空本机保存的诗词、六级单词和知识点数据，恢复示例数据？')) return;
+  if(!confirm('清空本机保存的诗词、六级单词、知识点和术语数据？')) return;
   try{
     localStorage.removeItem(POEM_KEY);
     localStorage.removeItem(GROUP_KEY);

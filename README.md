@@ -22,9 +22,11 @@
 
 ## 下载安装
 
-**Android**：扫码下载，或从 [Releases](https://github.com/yeningjie/finalapp2/releases/latest) 下载 APK。
+**Android**：扫码直接下载 APK，或从 [Releases](https://github.com/yeningjie/finalapp2/releases/latest) 下载。
 
-[![Android 版下载二维码](screenshots/download_qr.png)](https://github.com/yeningjie/finalapp2/releases/latest)
+[![Android APK 下载二维码](screenshots/download_qr.png)](https://github.com/yeningjie/finalapp2/releases/download/v1.0/yiquxian.apk)
+
+直接下载：[yiquxian.apk](https://github.com/yeningjie/finalapp2/releases/download/v1.0/yiquxian.apk)
 
 扫码后若微信拦截下载，请点右上角菜单 →「在浏览器打开」，下载后点击安装（需允许安装未知来源应用）。
 

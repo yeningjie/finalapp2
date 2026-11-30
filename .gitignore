@@ -1,1 +1,20 @@
-# init finalapp2
+# Gradle
+.gradle/
+build/
+app/build/
+local.properties
+*.iml
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# 本地签名
+*.jks
+*.keystore
+key.properties
+
+# 构建产物
+*.apk
+.screenshots/

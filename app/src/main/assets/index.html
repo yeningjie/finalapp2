@@ -1,0 +1,3359 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>
+  if (location.protocol === 'file:' || location.search.indexOf('app=1') !== -1) {
+    document.documentElement.classList.add('app-mode');
+  }
+</script>
+<title>忆曲线</title>
+<style>
+/* ================= 基础 ================= */
+:root{
+  --primary:#6750A4;
+  --on-primary:#FFFFFF;
+  --primary-container:#EADDFF;
+  --on-primary-container:#21005D;
+  --secondary:#625B71;
+  --on-secondary:#FFFFFF;
+  --secondary-container:#E8DEF8;
+  --on-secondary-container:#1D192B;
+  --tertiary:#7D5260;
+  --tertiary-container:#FFD8E4;
+  --on-tertiary-container:#31111D;
+  --error:#B3261E;
+  --error-container:#F9DEDC;
+  --on-error-container:#410E0B;
+  --surface:#FEF7FF;
+  --surface-low:#F7F2FA;
+  --surface-container:#F3EDF7;
+  --surface-high:#ECE6F0;
+  --on-surface:#1D1B20;
+  --on-surface-variant:#49454F;
+  --outline:#79747E;
+  --outline-variant:#CAC4D0;
+  --success:#0E6B45;
+  --success-container:#D7F5E7;
+  --paper:#FFF9F1;
+  --paper-border:#E9DCCB;
+  --ink:#3B2E2A;
+  --shadow-1:0 1px 2px rgba(29,27,32,.10),0 1px 3px rgba(29,27,32,.06);
+  --shadow-2:0 4px 20px rgba(29,27,32,.10);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:
+  radial-gradient(700px 420px at 20% -10%,#E9E0F3 0%,rgba(233,224,243,0) 60%),
+  radial-gradient(700px 420px at 90% 10%,#EFE6EF 0%,rgba(239,230,239,0) 55%),
+  #E7E1EC;
+  color:var(--on-surface);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif}
+button{font:inherit;cursor:pointer}
+input,textarea,select{font:inherit;color:inherit}
+
+/* ================= 外层预览工具 ================= */
+.stage{min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:22px 0 46px}
+.devbar{width:375px;display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
+.devbar-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.devbar strong{font-size:12.5px;color:#3C3645}
+.dev-meta{font-size:10.5px;color:#7B7485}
+.devbar select{height:30px;border:1px solid #C9C1D2;border-radius:8px;background:rgba(255,255,255,.8);
+  color:#3C3645;font-size:12px;padding:0 8px;width:196px;outline:none}
+.dev-check{font-size:11px;color:#5E5768;display:flex;align-items:center;gap:4px}
+.dev-reset{font-size:10.5px;color:#7B7485;background:none;border:none;text-decoration:underline;padding:0;cursor:pointer}
+.footnote{width:375px;margin-top:14px;font-size:11px;color:#6E6779;line-height:1.7}
+
+/* ================= 手机画布 375 × 812 ================= */
+.phone{width:375px;height:812px;background:var(--surface);display:flex;flex-direction:column;
+  border-radius:28px;overflow:hidden;position:relative;
+  box-shadow:0 2px 6px rgba(40,32,52,.10),0 28px 60px rgba(40,32,52,.22),0 0 0 1px rgba(40,32,52,.10)}
+.statusbar{height:24px;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;
+  padding:0 18px;font-size:11px;font-weight:500;color:var(--on-surface-variant);background:var(--surface)}
+.status-icons{display:flex;align-items:center;gap:6px}
+.status-icons svg{width:14px;height:14px;fill:var(--on-surface-variant)}
+.signal{display:flex;align-items:flex-end;gap:1px;height:10px}
+.signal i{display:block;width:2px;background:var(--on-surface-variant);border-radius:1px}
+.battery{width:17px;height:9px;border:1px solid var(--on-surface-variant);border-radius:2px;position:relative;display:inline-block}
+.battery::before{content:"";position:absolute;inset:1.5px;background:var(--on-surface-variant);border-radius:1px}
+.battery::after{content:"";position:absolute;right:-3px;top:2px;width:2px;height:3px;background:var(--on-surface-variant);border-radius:0 1px 1px 0}
+
+.screens{position:relative;flex:1;min-height:0;overflow:hidden}
+.screen{position:absolute;inset:0;display:none;flex-direction:column;background:var(--surface-low)}
+.screen.active{display:flex}
+.screen.active.anim-push{animation:screenPush .3s cubic-bezier(.2,0,0,1)}
+.screen.active.anim-pop{animation:screenPop .3s cubic-bezier(.2,0,0,1)}
+.screen.active.anim-fade{animation:screenFade .24s ease}
+@keyframes screenPush{from{opacity:.2;transform:translateX(30px)}to{opacity:1;transform:none}}
+@keyframes screenPop{from{opacity:.2;transform:translateX(-30px)}to{opacity:1;transform:none}}
+@keyframes screenFade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.body{flex:1;min-height:0;overflow-y:auto;padding:16px 16px 24px}
+
+/* ================= 顶栏 ================= */
+.appbar{height:56px;flex-shrink:0;display:flex;align-items:center;background:var(--surface-low);padding:0 4px 0 4px}
+.ab-title{flex:1;font-size:22px;font-weight:500;letter-spacing:0;padding-left:12px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--on-surface)}
+.icon-btn{width:48px;height:48px;border:none;background:transparent;border-radius:50%;
+  display:grid;place-items:center;color:var(--on-surface);padding:0}
+.icon-btn svg{width:24px;height:24px;fill:currentColor}
+.icon-btn:active{background:rgba(29,27,32,.08)}
+.text-btn{height:48px;padding:0 12px;border:none;background:none;font-size:13px;font-weight:500;
+  color:var(--primary);white-space:nowrap;border-radius:20px}
+.text-btn.danger{color:var(--error)}
+.danger-text{color:var(--error)!important}
+
+/* ================= 底部导航 ================= */
+.navbar{height:80px;flex-shrink:0;display:flex;background:var(--surface-container);padding:8px 0 10px}
+.nav-item{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+  font-size:12px;font-weight:500;color:var(--on-surface-variant);cursor:pointer;position:relative}
+.nav-badge{position:absolute;top:2px;right:calc(50% - 26px);min-width:16px;height:16px;padding:0 4px;
+  border-radius:8px;background:var(--error);color:#fff;font-size:9px;font-weight:700;
+  display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 2px var(--surface)}
+.nav-icon{width:64px;height:32px;border-radius:16px;display:grid;place-items:center;transition:.18s}
+.nav-icon svg{width:24px;height:24px;fill:currentColor}
+.nav-item.active{color:var(--on-surface);font-weight:600}
+.nav-item.active .nav-icon{background:var(--secondary-container);color:var(--on-secondary-container)}
+
+/* ================= 通用组件 ================= */
+.anno{display:none;font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;font-size:10px;color:#8A8394;
+  background:rgba(255,255,255,.55);border-left:2px solid #CFC7D8;padding:4px 8px;margin:0 0 12px;line-height:1.5}
+body.show-anno .anno{display:block}
+[hidden]{display:none!important}
+
+.card{background:#FFFBFE;border-radius:12px;padding:16px;margin-bottom:12px;box-shadow:var(--shadow-1)}
+.manage-actions{display:flex;justify-content:flex-end;gap:6px;margin-top:8px;padding-top:6px;
+  border-top:1px solid var(--outline-variant)}
+.manage-actions .text-btn{height:34px;padding:0 10px;font-size:12px}
+.manage-hero{background:var(--surface-container);border-radius:16px;padding:18px;margin-bottom:14px}
+.mode-chip{display:inline-flex;align-items:center;height:24px;padding:0 8px;border-radius:7px;
+  background:#E7E0EC;color:#49454F;font-size:10px;font-weight:600;letter-spacing:.02em}
+.manage-hero-title{font-size:21px;font-weight:700;line-height:1.3;margin-top:10px;color:var(--on-surface)}
+.manage-hero-meta{font-size:12px;color:var(--on-surface-variant);line-height:1.65;margin-top:4px}
+.manage-hero-actions{display:flex;align-items:center;gap:8px;margin-top:14px}
+.manage-item{display:flex;align-items:center;gap:12px;background:#FFFBFE;border:1px solid var(--outline-variant);
+  border-radius:14px;padding:14px;margin-bottom:10px}
+.manage-leading{width:44px;height:48px;border-radius:12px;flex-shrink:0;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;background:var(--primary-container);color:var(--on-primary-container);font-weight:700}
+.manage-leading b{font-size:17px;line-height:1.05}
+.manage-leading span{font-size:9px;opacity:.75;margin-top:2px}
+.manage-leading svg{width:20px;height:20px;fill:currentColor}
+.manage-leading.done{background:var(--success-container);color:var(--success)}
+.manage-leading.paper-leading{background:var(--paper);color:var(--ink);border:1px solid var(--paper-border);
+  font-family:"Noto Serif SC","Songti SC",serif;font-size:18px}
+.manage-info{flex:1;min-width:0}
+.manage-title-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.manage-title{font-size:14px;font-weight:600;color:var(--on-surface);line-height:1.4;word-break:break-word;flex:1;min-width:0}
+.manage-title-row .badge{margin-left:auto;flex-shrink:0}
+.manage-meta{font-size:11.5px;color:var(--on-surface-variant);line-height:1.55;margin-top:3px;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.manage-icon-actions{display:flex;align-items:center;gap:4px;flex-shrink:0}
+.manage-icon{width:34px;height:34px;border-radius:50%;border:none;background:var(--surface-container);
+  display:grid;place-items:center;color:var(--on-surface-variant);padding:0;cursor:pointer}
+.manage-icon svg{width:18px;height:18px;fill:currentColor}
+.manage-icon:active{background:var(--surface-high)}
+.manage-icon.danger{color:var(--error);background:var(--error-container)}
+
+/* ================= 术语库 ================= */
+.term-search{display:flex;gap:8px;align-items:center;margin-bottom:10px}
+.term-search .text-input{flex:1;height:56px}
+.term-search .btn{height:40px;padding:0 18px;flex-shrink:0}
+.term-card{display:flex;align-items:center;gap:12px;background:#FFFBFE;border:1px solid var(--outline-variant);
+  border-radius:14px;padding:14px;margin-bottom:10px;cursor:pointer}
+.term-abbr{width:48px;height:48px;border-radius:12px;background:var(--primary-container);color:var(--on-primary-container);
+  display:flex;align-items:center;justify-content:center;flex-shrink:0;padding:4px;
+  font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;font-size:11px;font-weight:700;line-height:1.15;
+  text-align:center;word-break:break-all}
+.term-main{flex:1;min-width:0}
+.term-title-row{display:flex;align-items:center;gap:8px}
+.term-name{font-size:16px;font-weight:700;color:var(--on-surface);letter-spacing:.2px;
+  min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.term-full{font-size:11.5px;color:var(--on-surface-variant);line-height:1.5;margin-top:2px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.term-cn{font-size:12.5px;color:var(--on-surface);line-height:1.5;margin-top:2px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.term-detail-hero{background:var(--primary-container);color:var(--on-primary-container);border-radius:16px;
+  padding:22px;margin-bottom:14px;position:relative;overflow:hidden}
+.term-big{font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;font-size:40px;font-weight:700;
+  line-height:1.15;margin-top:12px;word-break:break-all}
+.term-detail-hero .term-full{font-size:13px;color:var(--on-primary-container);opacity:.8;
+  white-space:normal;margin-top:6px}
+.term-detail-hero .term-cn{font-size:15px;font-weight:600;color:var(--on-primary-container);
+  white-space:normal;margin-top:4px}
+.term-desc{font-size:13px;line-height:1.85;color:var(--on-surface-variant);white-space:pre-line;margin-top:6px}
+.row-between{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.item-title{font-size:16px;font-weight:600;color:var(--on-surface);line-height:1.4;
+  display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.item-title.big{font-size:20px}
+.item-sub{font-size:12.5px;color:var(--on-surface-variant);margin-top:5px;line-height:1.55}
+.small-meta{font-size:11.5px;color:var(--on-surface-variant);margin-top:8px}
+.chev{font-size:22px;line-height:1;color:var(--on-surface-variant)}
+
+.chip{display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:6px;
+  font-size:11px;font-weight:500;white-space:nowrap;background:var(--secondary-container);color:var(--on-secondary-container)}
+.chip.primary{background:var(--primary-container);color:var(--on-primary-container)}
+.chip.tertiary{background:var(--tertiary-container);color:var(--on-tertiary-container)}
+.chip.outline{background:transparent;border:1px solid var(--outline);color:var(--on-surface-variant)}
+
+.badge{display:inline-flex;align-items:center;height:24px;padding:0 9px;border-radius:8px;
+  font-size:11px;font-weight:600;white-space:nowrap}
+.badge.today{background:var(--primary-container);color:var(--on-primary-container)}
+.badge.overdue{background:var(--error-container);color:var(--on-error-container)}
+.badge.done{background:var(--success-container);color:var(--success)}
+.badge.future{background:var(--surface-container);color:var(--on-surface-variant)}
+
+.btn{height:40px;padding:0 24px;border-radius:20px;font-size:14px;font-weight:500;
+  border:1px solid var(--outline);background:transparent;color:var(--primary);
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:.16s}
+.btn:active{transform:scale(.98)}
+.btn.filled{background:var(--primary);border-color:transparent;color:#fff;box-shadow:var(--shadow-1)}
+.btn.tonal{background:var(--secondary-container);border-color:transparent;color:var(--on-secondary-container)}
+.btn.text{border-color:transparent;background:transparent;padding:0 12px}
+.btn.wide{width:100%}
+.btn-row{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+.btn.small{height:34px;padding:0 16px;font-size:13px}
+.btn:disabled{opacity:.38;pointer-events:none}
+
+.section-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 2px 10px}
+.section-title{font-size:16px;font-weight:600;color:var(--on-surface)}
+.section-note{font-size:11.5px;color:var(--on-surface-variant)}
+.link{font-size:12px;font-weight:500;color:var(--primary);cursor:pointer}
+
+.stat-row{display:flex;gap:10px;margin-bottom:14px}
+.stat-card{flex:1;border-radius:12px;padding:14px}
+.stat-card span{display:block;font-size:11.5px;font-weight:500;opacity:.85}
+.stat-card b{display:block;font-size:26px;line-height:1.2;margin:5px 0 1px;letter-spacing:-.3px}
+.stat-card small{font-size:10.5px;opacity:.7}
+.stat-primary{background:var(--primary-container);color:var(--on-primary-container)}
+.stat-secondary{background:var(--secondary-container);color:var(--on-secondary-container)}
+.stat-tertiary{background:var(--tertiary-container);color:var(--on-tertiary-container)}
+.stat-success{background:var(--success-container);color:var(--success)}
+
+.linear{height:4px;border-radius:2px;background:var(--surface-container);overflow:hidden}
+.linear span{display:block;height:100%;border-radius:2px;background:var(--primary)}
+
+.nodes{display:flex;align-items:center;gap:7px;margin-top:10px}
+.node{width:10px;height:10px;border-radius:50%;border:1px solid var(--outline);background:transparent;display:inline-block}
+.node.done{background:var(--primary);border-color:var(--primary)}
+.node.current{border:2px solid var(--primary);background:var(--surface)}
+.node.future{border-color:var(--outline-variant)}
+.big-nodes{gap:10px;margin:12px 0 4px}
+.big-nodes .node{width:12px;height:12px}
+
+.node-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--outline-variant);font-size:12.5px}
+.node-row:last-child{border-bottom:none}
+.node-date{width:76px;color:var(--on-surface-variant)}
+.node-label{flex:1;color:var(--on-surface-variant)}
+.node-state{font-size:11px;color:var(--on-surface-variant);opacity:.85}
+.node-row .node{flex-shrink:0}
+
+/* ================= 今日复习 ================= */
+.date-block{margin:2px 2px 16px}
+.date-main{font-size:24px;font-weight:600;letter-spacing:-.2px}
+.date-sub{font-size:13px;color:var(--on-surface-variant);margin-top:4px}
+
+.review-card{position:relative;overflow:hidden}
+.review-card.overdue::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--error)}
+.card-meta{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px;font-size:12px;color:var(--on-surface-variant)}
+.card-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+
+/* ================= 科目 ================= */
+.subject-card{padding:16px}
+.progress-row{display:flex;align-items:center;gap:10px;margin-top:12px}
+.progress-row .linear{flex:1}
+.progress-text{font-size:11px;color:var(--on-surface-variant);width:32px;text-align:right}
+.card-foot{margin-top:10px;font-size:11.5px;color:var(--on-surface-variant)}
+.point-actions{display:flex;align-items:center;gap:2px;flex-shrink:0}
+.point-action{width:32px;height:32px;border:none;border-radius:50%;background:transparent;
+  display:grid;place-items:center;color:var(--on-surface-variant);padding:0}
+.point-action svg{width:18px;height:18px;fill:currentColor}
+.point-action:active{background:var(--surface-container)}
+.point-action.danger{color:var(--error)}
+.point-action.danger:active{background:var(--error-container)}
+
+/* ================= 诗词集 ================= */
+.poem-list{display:flex;flex-direction:column;gap:12px}
+.poem-card{width:100%;background:var(--paper);border:1px solid var(--paper-border);border-radius:12px;
+  padding:18px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;
+  cursor:pointer;transition:.18s;box-shadow:0 1px 2px rgba(90,70,50,.06)}
+.poem-card:active{transform:scale(.995)}
+.poem-card:hover{box-shadow:0 6px 18px rgba(90,70,50,.12);border-color:#DCCBB5}
+.poem-name{font-family:"Noto Serif SC","Songti SC","STSong",serif;font-size:17px;font-weight:600;
+  line-height:1.55;color:var(--ink);word-break:break-word}
+.poem-card .chev{color:#B49A7E}
+.poem-del{width:36px;height:36px;border-radius:50%;border:none;background:transparent;
+  display:grid;place-items:center;flex-shrink:0;color:#B49A7E;padding:0}
+.poem-del svg{width:19px;height:19px;fill:currentColor}
+.poem-del:active{background:#F1E4D3;color:#8C6E50}
+
+.poem-paper{position:relative;background:var(--paper);border:1px solid var(--paper-border);
+  border-radius:12px;padding:26px 24px;box-shadow:0 2px 10px rgba(90,70,50,.08);overflow:hidden;
+  transition:opacity .18s ease}
+.poem-paper::before{content:"“";position:absolute;top:8px;right:18px;font-family:Georgia,serif;
+  font-size:64px;line-height:1;color:#EADCC8;pointer-events:none}
+.poem-title-lg{font-family:"Noto Serif SC","Songti SC","STSong",serif;font-size:22px;font-weight:600;
+  line-height:1.55;color:var(--ink);padding-right:34px}
+.poem-author{font-size:12.5px;color:#8C7768;margin-top:8px}
+.poem-divider{height:1px;background:repeating-linear-gradient(90deg,var(--paper-border) 0 6px,transparent 6px 12px);
+  margin:16px 0}
+.poem-content{font-family:"Noto Serif SC","Songti SC","STSong",serif;font-size:17px;line-height:2.2;
+  color:var(--ink);white-space:pre-line}
+
+/* 诗词卡片 → 详情：共享元素过渡 */
+.poem-paper.hero-hidden{opacity:0}
+.poem-hero{position:absolute;z-index:90;background:var(--paper);border:1px solid var(--paper-border);
+  border-radius:12px;box-shadow:0 18px 44px rgba(90,70,50,.24);padding:18px 20px;box-sizing:border-box;
+  overflow:hidden;font-family:"Noto Serif SC","Songti SC","STSong",serif;font-size:17px;font-weight:600;
+  line-height:1.55;color:var(--ink);pointer-events:none;
+  transition:left .36s cubic-bezier(.2,0,0,1),top .36s cubic-bezier(.2,0,0,1),
+    width .36s cubic-bezier(.2,0,0,1),height .36s cubic-bezier(.2,0,0,1),
+    padding .36s cubic-bezier(.2,0,0,1),font-size .36s cubic-bezier(.2,0,0,1),
+    opacity .18s ease}
+.hero-dim{position:absolute;inset:0;z-index:85;background:rgba(29,27,32,.16);opacity:0;
+  transition:opacity .3s ease;pointer-events:none}
+.hero-dim.show{opacity:1}
+
+.empty-state{background:var(--paper);border:1px dashed var(--paper-border);border-radius:12px;
+  padding:38px 24px;text-align:center}
+.empty-mark{width:56px;height:56px;border-radius:50%;background:#F3E7D7;color:#A78D74;
+  display:grid;place-items:center;margin:0 auto 14px;font-family:serif;font-size:24px;font-weight:600}
+.empty-state p{font-size:13px;color:#8C7768;margin:0 0 18px;line-height:1.7}
+
+/* ================= 六级单词 ================= */
+.today-task{background:var(--primary-container);color:var(--on-primary-container);box-shadow:none;padding:18px}
+.today-task .task-label{font-size:12px;font-weight:500;opacity:.8}
+.today-task .task-num{font-size:32px;font-weight:700;line-height:1.15;margin:4px 0 2px;letter-spacing:-.5px}
+.today-task .task-num span{font-size:14px;font-weight:500;margin-left:2px}
+.today-task .task-sub{font-size:12px;opacity:.78;line-height:1.5}
+.today-task .linear{background:rgba(33,0,93,.14);margin:14px 0 16px}
+.today-task .linear span{background:var(--primary)}
+.today-task .btn.filled{background:var(--primary);color:#fff}
+
+.set-card{display:flex;align-items:center;gap:14px;padding:16px;margin-bottom:12px}
+.set-icon{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;
+  font-size:16px;font-weight:600;flex-shrink:0}
+.tone-primary{background:var(--primary-container);color:var(--on-primary-container)}
+.tone-secondary{background:var(--secondary-container);color:var(--on-secondary-container)}
+.tone-tertiary{background:var(--tertiary-container);color:var(--on-tertiary-container)}
+.set-main{flex:1;min-width:0}
+.set-name{font-size:15px;font-weight:600;line-height:1.4}
+.set-meta{font-size:11.5px;color:var(--on-surface-variant);margin-top:3px}
+.set-progress{margin-top:8px}
+.set-progress .linear{height:4px}
+.set-foot{font-size:10.5px;color:var(--on-surface-variant);margin-top:4px}
+
+.set-hero{background:var(--primary-container);color:var(--on-primary-container);box-shadow:none;padding:18px}
+.set-hero .set-big{font-size:20px;font-weight:600;line-height:1.4}
+.set-hero .set-meta{color:var(--on-primary-container);opacity:.75;font-size:12px;margin-top:4px}
+.set-hero .linear{background:rgba(33,0,93,.14);margin:14px 0 8px}
+.set-hero .linear span{background:var(--primary)}
+
+.group-row{display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid var(--outline-variant);cursor:pointer}
+.group-row:last-child{border-bottom:none}
+.group-num{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;flex-shrink:0;
+  font-size:12px;font-weight:600;background:var(--surface-container);color:var(--on-surface-variant)}
+.group-num.done{background:var(--success-container);color:var(--success)}
+.group-num.current{background:var(--primary);color:#fff}
+.group-main{flex:1;min-width:0}
+.group-title{font-size:14px;font-weight:500}
+
+.review-head{margin:2px 2px 14px}
+.review-head .row-between{font-size:12px;color:var(--on-surface-variant);margin-bottom:8px}
+.review-head .linear{height:6px;border-radius:3px}
+.review-head .linear span{background:var(--primary)}
+
+.flashcard{background:#FFFBFE;border:1px solid var(--outline-variant);border-radius:20px;
+  min-height:352px;padding:32px 24px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  text-align:center;cursor:pointer;box-shadow:var(--shadow-2);user-select:none;transition:.2s}
+.flashcard:active{transform:scale(.995)}
+.flashcard.word-in{animation:wordIn .22s ease}
+@keyframes wordIn{from{opacity:.35;transform:translateY(7px)}to{opacity:1;transform:none}}
+.word-big{font-family:Georgia,"Times New Roman","Noto Serif SC",serif;font-size:38px;font-weight:600;
+  letter-spacing:.4px;color:var(--on-surface);word-break:break-word;line-height:1.25}
+.word-phonetic{font-size:14px;color:var(--on-surface-variant);margin-top:10px}
+.word-reveal{display:none;width:100%;margin-top:26px;padding-top:20px;border-top:1px dashed var(--outline-variant)}
+.flashcard.revealed .word-reveal{display:block}
+.flashcard.revealed .word-hint{display:none}
+.word-meaning{font-size:16px;font-weight:600;line-height:1.65;color:var(--on-surface)}
+.word-example{font-size:13px;color:var(--on-surface-variant);line-height:1.75;margin-top:10px}
+.word-hint{margin-top:28px;font-size:12px;color:var(--on-surface-variant);
+  background:var(--surface-container);padding:7px 14px;border-radius:999px}
+
+/* ---- 单词组（按天导入） ---- */
+.group-card{display:flex;align-items:center;gap:14px;padding:16px;margin-bottom:12px}
+.date-tile{width:46px;height:52px;border-radius:10px;background:var(--primary-container);
+  color:var(--on-primary-container);display:flex;flex-direction:column;align-items:center;
+  justify-content:center;flex-shrink:0}
+.date-tile b{font-size:19px;font-weight:700;line-height:1.1}
+.date-tile span{font-size:9px;opacity:.7;margin-top:1px}
+.group-main{flex:1;min-width:0}
+.group-title-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.group-name{font-size:15px;font-weight:600}
+.group-foot{font-size:11px;color:var(--on-surface-variant);margin-top:6px}
+.group-actions{display:flex;align-items:center;gap:0;flex-shrink:0}
+.today-word-banner{display:flex;align-items:center;justify-content:space-between;gap:12px;
+  background:#FFF3D6;color:#6B4A00;box-shadow:none}
+.today-word-banner .item-sub{color:#8A6A1E;opacity:1}
+.today-word-banner .btn.filled{background:var(--primary);color:#fff;flex-shrink:0}
+.word-exam-card{display:flex;align-items:center;gap:12px;background:#FFFBFE;border:1px solid var(--outline-variant);
+  border-radius:14px;padding:14px;margin-bottom:12px}
+.exam-icon{width:38px;height:38px;border-radius:12px;background:var(--primary-container);color:var(--on-primary-container);
+  display:grid;place-items:center;flex-shrink:0}
+.exam-icon svg{width:20px;height:20px;fill:currentColor}
+.exam-main{flex:1;min-width:0}
+.exam-title{font-size:14px;font-weight:600;color:var(--on-surface)}
+.exam-sub{font-size:11.5px;color:var(--on-surface-variant);margin-top:2px}
+.word-exam-card .text-btn{height:32px;padding:0 8px;font-size:12px}
+.group-card.future .date-tile{background:var(--secondary-container);color:var(--on-secondary-container)}
+.group-card.done-card .date-tile{background:var(--success-container);color:var(--success)}
+.group-card.done-card{opacity:.85}
+.word-cover{width:100%;margin-top:24px;padding-top:20px;border-top:1px dashed var(--outline-variant);
+  display:flex;flex-direction:column;align-items:center;gap:10px}
+.cover-bar{display:block;width:74%;height:14px;border-radius:7px;background:var(--surface-container);
+  position:relative;overflow:hidden}
+.cover-bar::after{content:"";position:absolute;inset:0;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.75),transparent);
+  transform:translateX(-100%);animation:shine 2.4s infinite}
+@keyframes shine{to{transform:translateX(100%)}}
+.cover-bar.short{width:46%}
+.cover-tip{font-size:11px;color:var(--on-surface-variant);margin-top:2px}
+.flashcard.revealed .word-cover{display:none}
+.review-done{background:#FFFBFE;border:1px solid var(--outline-variant);border-radius:20px;
+  padding:36px 24px;text-align:center;box-shadow:var(--shadow-2)}
+.done-mark{width:64px;height:64px;border-radius:50%;background:var(--success-container);
+  display:grid;place-items:center;margin:0 auto 16px}
+.done-mark svg{width:30px;height:30px;fill:var(--success)}
+.done-title{font-size:20px;font-weight:600}
+.done-sub{font-size:13px;color:var(--on-surface-variant);margin-top:8px;line-height:1.6}
+.import-area{min-height:220px}
+.import-card{background:#FFFBFE;border-radius:16px;padding:20px;box-shadow:var(--shadow-2);margin-bottom:14px}
+.step-chip{display:inline-flex;align-items:center;height:26px;padding:0 10px;border-radius:8px;
+  background:var(--primary-container);color:var(--on-primary-container);font-size:11px;font-weight:600;white-space:nowrap}
+.import-actions{display:flex;gap:10px;margin-top:8px}
+.import-actions .btn{flex:1}
+.import-row{display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid var(--outline-variant)}
+.import-row:last-child{border-bottom:none}
+.import-row-main{flex:1;min-width:0}
+.import-en{font-size:15px;font-weight:600;color:var(--on-surface);word-break:break-word}
+.import-zh{font-size:12px;color:var(--on-surface-variant);margin-top:3px}
+
+/* ================= 表单 ================= */
+.field{margin-bottom:18px}
+.field-label{display:block;font-size:12px;font-weight:500;color:var(--on-surface-variant);margin-bottom:8px}
+.field-box{min-height:56px;border:1px solid var(--outline);border-radius:4px;display:flex;
+  align-items:center;justify-content:space-between;gap:8px;padding:0 16px;font-size:14px;
+  color:var(--on-surface-variant);background:transparent;cursor:pointer}
+.field-box.has-value{color:var(--on-surface)}
+.text-input{width:100%;height:56px;border:1px solid var(--outline);border-radius:4px;padding:0 16px;
+  font-size:15px;color:var(--on-surface);background:transparent;outline:none}
+.text-area{width:100%;min-height:150px;border:1px solid var(--outline);border-radius:4px;padding:14px 16px;
+  font-size:15px;color:var(--on-surface);background:transparent;outline:none;resize:vertical;line-height:1.9}
+.text-input::placeholder,.text-area::placeholder{color:#9A939E}
+.text-input:focus,.text-area:focus{border-color:var(--primary);box-shadow:0 0 0 1px var(--primary)}
+.helper{font-size:11.5px;color:var(--on-surface-variant);margin-top:6px;line-height:1.6}
+.info-card{background:var(--surface-container);border-radius:12px;padding:14px 16px;
+  font-size:12px;line-height:1.7;color:var(--on-surface-variant);margin:4px 0 18px}
+.info-card b{color:var(--on-surface);font-weight:600}
+.field-cal-icon{width:20px;height:20px;fill:var(--on-surface-variant);flex-shrink:0}
+.divider{height:1px;background:var(--outline-variant);margin:4px 0}
+
+/* ================= 我的 ================= */
+.list-card{padding:0;overflow:hidden}
+.tile-row{display:flex;align-items:center;gap:14px;padding:14px 16px;
+  border-bottom:1px solid var(--outline-variant);cursor:pointer}
+.tile-row:last-child{border-bottom:none}
+.tile-icon{width:36px;height:36px;border-radius:50%;background:var(--surface-container);
+  display:grid;place-items:center;flex-shrink:0}
+.tile-icon svg{width:20px;height:20px;fill:var(--on-surface-variant)}
+.tile-main{flex:1;min-width:0}
+.switch{width:52px;height:32px;border-radius:16px;background:var(--surface-high);
+  border:2px solid var(--outline);position:relative;flex-shrink:0;transition:.2s}
+.switch span{position:absolute;width:20px;height:20px;border-radius:50%;background:var(--outline);
+  top:4px;left:4px;transition:.2s}
+.switch.on{background:var(--primary);border-color:var(--primary)}
+.switch.on span{left:24px;width:24px;height:24px;top:2px;background:#fff}
+
+/* ================= 底部操作栏 ================= */
+.bottom-bar{height:80px;flex-shrink:0;display:flex;align-items:center;gap:12px;padding:0 16px;
+  background:var(--surface-low);box-shadow:0 -1px 0 rgba(29,27,32,.08)}
+.bottom-bar .btn{flex:1}
+
+/* ================= SnackBar ================= */
+.snackbar{position:absolute;left:16px;right:16px;bottom:96px;background:#322F35;color:#F5EFF7;
+  border-radius:4px;padding:14px 16px;font-size:13px;display:none;z-index:50;box-shadow:var(--shadow-2)}
+.snackbar.show{display:block}
+
+/* ================= 日期选择弹窗 ================= */
+.overlay{position:absolute;inset:0;background:rgba(29,27,32,.4);display:flex;align-items:center;
+  justify-content:center;z-index:70}
+.dialog{width:312px;background:var(--surface-high);border-radius:28px;padding:24px;
+  box-shadow:0 12px 40px rgba(29,27,32,.28)}
+.dlg-title{font-size:20px;font-weight:500;color:var(--on-surface)}
+.dlg-sub{font-size:12px;color:var(--on-surface-variant);margin:6px 0 12px}
+.cal-head{display:grid;grid-template-columns:repeat(7,1fr);margin-bottom:2px}
+.cal-head span{height:24px;display:grid;place-items:center;font-size:10px;color:var(--on-surface-variant)}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+.cal-cell{height:34px;display:grid;place-items:center;font-size:12px;color:var(--on-surface)}
+.cal-cell.sel span{width:28px;height:28px;background:var(--primary);color:#fff;border-radius:50%;
+  display:grid;place-items:center;font-weight:600}
+.dlg-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}
+
+/* ================= Android WebView 全屏模式 ================= */
+html.app-mode, html.app-mode body{height:100%;overflow:hidden;background:var(--surface)}
+html.app-mode .stage{display:block;min-height:100vh;width:100%;padding:0}
+html.app-mode .devbar, html.app-mode .footnote{display:none}
+html.app-mode .phone{width:100vw;height:100vh;border-radius:0;box-shadow:none;margin:0;max-width:none}
+html.app-mode .statusbar{display:none}
+html.app-mode #notifyTile{display:none}
+</style>
+</head>
+<body class="hide-anno">
+
+<div class="stage">
+  <div class="devbar">
+    <div class="devbar-row">
+      <strong>忆曲线 · Material 3 视觉稿</strong>
+      <span class="dev-meta">375 × 812 · 固定画布</span>
+    </div>
+    <div class="devbar-row">
+      <select id="jump">
+        <option value="poems">01 诗词集（根）</option>
+        <option value="poemDetail">02 诗词详情</option>
+        <option value="addPoem">03 添加诗词</option>
+        <option value="today">04 知识点 · 今日复习（根）</option>
+        <option value="subjects">05 科目列表</option>
+        <option value="subjectDetail">06 科目详情</option>
+        <option value="pointDetail">07 知识点复习详情</option>
+        <option value="addSubject">08 添加 / 编辑科目</option>
+        <option value="addPoint">09 添加知识点</option>
+        <option value="words">10 六级单词（根）</option>
+        <option value="wordReview">11 单词组复习</option>
+        <option value="addWordGroup">12 导入单词</option>
+        <option value="archive">13 已归档</option>
+        <option value="profile">14 我的</option>
+        <option value="datePicker">15 日期选择弹窗（叠加）</option>
+        <option value="terms">16 术语库（根）</option>
+        <option value="termDetail">17 术语详情</option>
+        <option value="termManage">18 术语管理</option>
+        <option value="termForm">19 添加术语</option>
+      </select>
+      <label class="dev-check"><input type="checkbox" id="annoToggle"> 组件标注</label>
+      <button class="dev-reset" onclick="resetDemoData()">重置数据</button>
+    </div>
+  </div>
+
+  <div class="phone" id="phone">
+    <div class="statusbar">
+      <span>9:41</span>
+      <div class="status-icons">
+        <span class="signal"><i style="height:3px"></i><i style="height:5px"></i><i style="height:7px"></i><i style="height:9px"></i></span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 9l2 2c4.97-4.97 13.03-4.97 18 0l2-2C16.93 2.93 7.08 2.93 1 9zm8 8l3 3 3-3a4.237 4.237 0 00-6 0zm-4-4l2 2a7.074 7.074 0 0110 0l2-2C15.14 9.14 8.87 9.14 5 13z"/></svg>
+        <span class="battery"></span>
+      </div>
+    </div>
+
+    <div class="screens">
+
+      <!-- ================= 01 诗词集 ================= -->
+      <section class="screen" id="screen-poems">
+        <header class="appbar">
+          <div class="ab-title">诗词集</div>
+          <button class="text-btn" onclick="openPoemManage()">管理</button>
+          <button class="icon-btn" onclick="openPoemForm()" aria-label="添加诗词">
+            <svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+          </button>
+        </header>
+        <div class="body">
+          <p class="anno">Scaffold › AppBar(56) › ListView(全宽诗词卡) › NavigationBar(80)</p>
+
+          <div class="field" style="margin-bottom:12px">
+            <input class="text-input" id="poemSearch" placeholder="搜索标题、作者或诗句" oninput="renderPoems()" autocomplete="off">
+          </div>
+
+          <div class="section-head">
+            <span class="section-title" id="poemCount">我喜欢的诗词（1）</span>
+          </div>
+
+          <div class="poem-list" id="poemGrid"></div>
+        </div>
+      </section>
+
+      <!-- ================= 01.1 管理诗词 ================= -->
+      <section class="screen" id="screen-poemManage">
+        <header class="appbar">
+          <button class="icon-btn" onclick="back()" aria-label="返回">
+            <svg viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+          </button>
+          <div class="ab-title">管理诗词</div>
+        </header>
+        <div class="body">
+          <p class="anno">管理 › 编辑 / 删除诗词</p>
+          <div id="poemManageList"></div>
+        </div>
+      </section>
+
+      <!-- ================= 02 诗词详情 ================= -->
+      <section class="screen" id="screen-poemDetail">
+        <header class="appbar">
+          <button class="icon-btn" onclick="back()" aria-label="返回">
+            <svg viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+          </button>
+          <div class="ab-title">诗词详情</div>
+        </header>
+        <div class="body">
+          <p class="anno">AppBar(返回/删除) › 纸张卡片 › 标题 + 作者 + 正文</p>
+          <div class="poem-paper">
+            <div class="poem-title-lg" id="poemDetailTitle">《如梦令·常记溪亭日暮》</div>
+            <div class="poem-author" id="poemDetailAuthor">李清照</div>
+            <div class="poem-divider"></div>
+            <div class="poem-content" id="poemDetailContent">常记溪亭日暮，沉醉不知归路。
+兴尽晚回舟，误入藕花深处。
+争渡，争渡，惊起一滩鸥鹭。</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 03 添加诗词 ================= -->
+      <section class="screen" id="screen-addPoem">
+        <header class="appbar">
+          <button class="icon-btn" onclick="back()" aria-label="返回">
+            <svg viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+          </button>
+          <div class="ab-title" id="poemFormTitle">添加诗词</div>
+        </header>
+        <div class="body">
+          <p class="anno">Form › TextFormField(H56) ×2 + 多行 TextFormField + FilledButton(H40)</p>
+
+          <form id="poemForm">
+            <div class="field">
+              <label class="field-label" for="poemTitle">标题</label>
+              <input class="text-input" id="poemTitle" maxlength="30" placeholder="例如：如梦令·常记溪亭日暮">
+            </div>
+            <div class="field">
+              <label class="field-label" for="poemAuthor">作者</label>
+              <input class="text-input" id="poemAuthor" maxlength="20" placeholder="例如：李清照">
+            </div>
+            <div class="field">
+              <label class="field-label" for="poemContent">正文</label>
+              <textarea class="text-area" id="poemContent" placeholder="诗句按行输入……"></textarea>
+              <div class="helper">保存后只在诗词集显示标题卡片，点击卡片才显示全文。</div>
+            </div>
+
+            <button class="btn filled wide" type="submit" id="poemSaveBtn">保存</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- ================= 04 知识点 · 今日复习 ================= -->
+      <section class="screen active" id="screen-today">
+        <header class="appbar">
+          <div class="ab-title">今日复习</div>
+          <button class="text-btn" onclick="go('subjects')">科目</button>
+          <button class="text-btn" onclick="go('profile')">我的</button>
+        </header>
+        <div class="body">
+          <p class="anno">Scaffold › AppBar(56) › ListView › NavigationBar(80)</p>
+
+          <div class="date-block">
+            <div class="date-main" id="todayDate">11月29日 周日</div>
+            <div class="date-sub">按艾宾浩斯曲线复习，截止到各科考试</div>
+          </div>
+
+          <div class="stat-row" id="todayStats"></div>
+          <div id="todayWordBanner"></div>
+
+          <div class="section-head">
+            <span class="section-title" id="todaySectionTitle">待复习（0）</span>
+            <span class="section-note">按到期时间排序</span>
+          </div>
+
+          <div id="todayList"></div>
+        </div>
+      </section>
+
+      <!-- ================= 05 科目列表 ================= -->
+      <section class="screen" id="screen-subjects">
+        <header class="appbar">
+          <button class="icon-btn" onclick="back()" aria-label="返回">
+            <svg viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+          </button>
+          <div class="ab-title">科目</div>
+          <button class="icon-btn" onclick="openSubjectForm(false)" aria-label="添加科目">
+            <svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+          </button>
+        </header>
+        <div class="body">
+          <p class="anno">ListView › Card × N + LinearProgressIndicator(4) + 归档入口</p>
+
+          <div id="subjectList"></div>
+          <div id="subjectArchiveEntry"></div>
+        </div>
+      </section>
+
+      <!-- ================= 06 科目详情 ================= -->
+      <section class="screen" id="screen-subjectDetail">
+        <header class="appbar">
+          <button class="icon-btn" onclick="back()" aria-label="返回">
+            <svg viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+          </button>
+          <div class="ab-title" id="subjectDetailTitle">数据结构</div>
+          <button class="text-btn" onclick="openSubjectManage()">管理</button>
+        </header>
+        <div class="body" id="subjectDetailBody">
+          <p class="anno">AppBar(返回/编辑) › Card(考试信息) › SectionHeader › ListView(知识点)</p>
+
+          <div class="card">
+            <div class="row-between">
+              <div class="item-title">考试 12月16日</div>
+              <span class="badge today">还有 18 天</span>
+            </div>
+            <div class="item-sub">复习截止到 12月15日 · 考前总复习</div>
+            <div class="progress-row">
+              <div class="linear"><span style="width:33%"></span></div>
+              <span class="progress-text">33%</span>
+            </div>
+            <div class="row-between card-foot">
+              <span>已掌握 1 / 3</span>
+            </div>
+          </div>
+
+          <div class="section-head">
+            <span class="section-title">知识点（3）</span>
+          </div>
+
+          <div class="card" data-go="pointDetail">
+            <div class="row-between">
+              <div class="item-title">哈希表冲突处理</div>
+              <span class="badge today">今天</span>
+            </div>
+            <div class="item-sub">第 1 次 · 下次 11月28日</div>
+            <div class="row-between">
+              <div class="nodes">
+                <span class="node current"></span><span class="node future"></span><span class="node future"></span>
+                <span class="node future"></span><span class="node future"></span><span class="node future"></span>
+              </div>
+              <span class="chev">›</span>
+            </div>
+          </div>
+
+          <div class="card" data-go="pointDetail">
+            <div class="row-between">
+              <div class="item-title">常见排序算法的复杂度</div>
+              <span class="badge future">12月2日</span>
+            </div>
+            <div class="item-sub">第 3 次 · 下次 12月2日</div>
+            <div class="row-between">
+              <div class="nodes">
+                <span class="node done"></span><span class="node done"></span><span class="node current"></span>
+                <span class="node future"></span><span class="node future"></span><span class="node future"></span>
+              </div>
+              <span class="chev">›</span>
+            </div>
+          </div>
+
+          <div class="card" data-go="pointDetail">
+            <div class="row-between">
+              <div class="item-title">二叉树的前中后序遍历</div>
+              <span class="badge done">已掌握</span>
+            </div>
+            <div class="item-sub">所有复习节点已完成</div>
+            <div class="row-between">
+              <div class="nodes">
+                <span class="node done"></span><span class="node done"></span><span class="node done"></span>
+                <span class="node done"></span><span class="node done"></span><span class="node done"></span>
+              </div>
+              <span class="chev">›</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 06.1 管理知识点 ================= -->
+      <section class="screen" id="screen-subjectManage">
+        <header class="appbar">
+          <button class="icon-btn" onclick="back()" aria-label="返回">
+            <svg viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+          </button>
+          <div class="ab-title">管理知识点</div>
+        </header>
+        <div class="body">
+          <p class="anno">管理 › 科目信息 + 知识点编辑 / 删除</p>
+          <div id="subjectManageBody"></div>
+        </div>
+      </section>
+
+      <!-- ================= 07 知识点复习详情 ================= -->
+      <section class="screen" id="screen-pointDetail">
+        <header class="appbar">
+          <button class="icon-btn" onclick="back()" aria-label="返回">
+            <svg viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+          </button>
+          <div class="ab-title">复习详情</div>
+        </header>
+        <div class="body" id="pointDetailBody">
+          <p class="anno">ListView › Card(信息/进度/备注/节点) + BottomAppBar(H80)</p>
+
+          <div class="card">
+            <div class="row-between">
+              <div class="item-title big">哈希表冲突处理</div>
+              <span class="chip">数据结构</span>
+            </div>
+            <div class="item-sub">第 1 个节点 / 共 6 个 · 距考试 18 天</div>
+          </div>
+
+          <div class="card">
+            <div class="item-title">复习进度</div>
+            <div class="nodes big-nodes">
+              <span class="node current"></span><span class="node future"></span><span class="node future"></span>
+              <span class="node future"></span><span class="node future"></span><span class="node future"></span>
+            </div>
+            <div class="item-sub">下次复习：今天 · 第 1 次（+1 天）</div>
+          </div>
+
+          <div class="card">
+            <div class="item-title">备注</div>
+            <div class="item-sub">开放定址法与链地址法的区别；装填因子对查找性能的影响。</div>
+          </div>
+
+          <div class="card">
+            <div class="item-title" style="margin-bottom:6px">复习节点</div>
+            <div class="node-row">
+              <span class="node done"></span><span class="node-date">11月28日</span>
+              <span class="node-label">第 1 次 · +1天</span><span class="node-state">今天</span>
+            </div>
+            <div class="node-row">
+              <span class="node future"></span><span class="node-date">11月29日</span>
+              <span class="node-label">第 2 次 · +2天</span><span class="node-state">未开始</span>
+            </div>
+            <div class="node-row">
+              <span class="node future"></span><span class="node-date">12月1日</span>
+              <span class="node-label">第 3 次 · +4天</span><span class="node-state">未开始</span>
+            </div>
+            <div class="node-row">
+              <span class="node future"></span><span class="node-date">12月5日</span>
+              <span class="node-label">第 4 次 · +7天</span><span class="node-state">未开始</span>
+            </div>
+            <div class="node-row">
+              <span class="node future"></span><span class="node-date">12月15日</span>
+              <span class="node-label">考前总复习</span><span class="node-state">未开始</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="bottom-bar">
+          <button class="btn" onclick="reviewCurrentPoint(false)">未复习</button>
+          <button class="btn filled" onclick="reviewCurrentPoint(true)">已复习</button>
+        </div>
+      </section>
+
+      <!-- ================= 08 添加 / 编辑科目 ================= -->
+      <section class="screen" id="screen-addSubject">
+        <header class="appbar">
+          <button class="icon-btn" onclick="back()" aria-label="返回">
+            <svg viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+          </button>
+          <div class="ab-title" id="subjectFormTitle">添加科目</div>
+        </header>
+        <div class="body">
+          <p class="anno">Form › TextFormField(H56) + 只读日期字段 + FilledButton(H40)</p>
+
+          <div class="field">
+            <label class="field-label" for="subjectNameInput">科目名称</label>
+            <input class="text-input" id="subjectNameInput" maxlength="20" placeholder="例如：数据结构">
+          </div>
+
+          <div class="field">
+            <div class="field-label">期末考试日期</div>
+            <div class="field-box" id="subjectDateField" onclick="openDatePicker()">
+              <span id="subjectDateText">请选择日期</span>
+              <svg class="field-cal-icon" viewBox="0 0 24 24"><path d="M19 3h-1V1h-2v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V8h14v11z"/></svg>
+            </div>
+            <div class="helper">复习计划截止到考试前一天；考完自动归档，停止提醒</div>
+          </div>
+
+          <div class="info-card">
+            所有复习节点会按此日期截断；日期可随时修改，<b>未完成节点自动重排</b>。
+          </div>
+
+          <button class="btn filled wide" onclick="saveSubjectForm()">保存</button>
+        </div>
+      </section>
+
+      <!-- ================= 09 添加知识点 ================= -->
+      <section class="screen" id="screen-addPoint">
+        <header class="appbar">
+          <button class="icon-btn" onclick="back()" aria-label="返回">
+            <svg viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+          </button>
+          <div class="ab-title" id="pointFormTitle">添加知识点</div>
+        </header>
+        <div class="body">
+          <p class="anno">Form › DropdownMenu + TextFormField(H56) + TextFormField(多行) + FilledButton</p>
+
+          <div class="field">
+            <label class="field-label" for="pointSubjectSelect">所属科目</label>
+            <select class="text-input" id="pointSubjectSelect" onchange="updatePointExamHint()"></select>
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="pointTitleInput">知识点</label>
+            <input class="text-input" id="pointTitleInput" maxlength="30" placeholder="例如：哈希表冲突处理">
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="pointNoteInput">备注（可选）</label>
+            <textarea class="text-area" id="pointNoteInput" style="min-height:96px" placeholder="关键词、易错点、公式……"></textarea>
+          </div>
+
+          <div class="info-card">
+            复习节点：学完 <b>+1 / +2 / +4 / +7 / +15 / +30 天</b>；剩余时间不足则按考试日期截断，考前 1 天总复习。
+          </div>
+          <div class="helper" id="pointExamHint" style="margin-bottom:14px"></div>
+
+          <button class="btn filled wide" id="pointSaveBtn" onclick="savePointForm()">保存</button>
+        </div>
+      </section>
+
+      <!-- ================= 10 六级单词 ================= -->
+      <section class="screen" id="screen-words">
+        <header class="appbar">
+          <div class="ab-title">六级单词</div>
+          <button class="text-btn" onclick="openWordManage()">管理</button>
+          <button class="icon-btn" id="wordImportTopBtn" onclick="openImportWizard()" aria-label="导入单词">
+            <svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+          </button>
+        </header>
+        <div class="body">
+          <p class="anno">Scaffold › AppBar(56) › ListView(按组复习) › NavigationBar(80)</p>
+
+          <div class="stat-row">
+            <div class="stat-card stat-primary"><span>待复习组</span><b id="wgDueGroups">2</b><small>组</small></div>
+            <div class="stat-card stat-success"><span>待复习词</span><b id="wgDueWords">18</b><small>词</small></div>
+            <div class="stat-card stat-tertiary"><span>今日导入</span><b id="wgImportedWords">0</b><small>词</small></div>
+          </div>
+          <div id="wordExamCard"></div>
+
+          <div class="section-head">
+            <span class="section-title" id="dueGroupTitle">待复习的组（2）</span>
+            <span class="section-note" id="dueGroupNote">点击按组复习</span>
+          </div>
+          <div id="dueGroupList"></div>
+
+          <div id="todayGroupWrap">
+            <div class="section-head">
+              <span class="section-title" id="todayGroupTitle">今天已导入（0）</span>
+              <span class="section-note">明天开始复习</span>
+            </div>
+            <div id="todayGroupList"></div>
+          </div>
+
+          <div id="reviewedWrap">
+            <div class="section-head">
+              <span class="section-title" id="reviewedTitle">今天已复习（0）</span>
+            </div>
+            <div id="reviewedList"></div>
+          </div>
+
+          <div class="card today-task" id="wordImportCta" style="margin-top:6px">
+            <div class="task-label">今天背完了？</div>
+            <div class="set-big" style="font-size:17px;font-weight:600;margin-top:4px">导入单词，自动打包成一组</div>
+            <div class="task-sub" style="margin-top:4px">明天开始按组复习，中文默认遮挡</div>
+            <button class="btn filled wide" style="margin-top:14px" onclick="openImportWizard()">导入今天背过的单词</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 10.1 管理单词组 ================= -->
+      <section class="screen" id="screen-wordManage">
+        <header class="appbar">
+          <button class="icon-btn" onclick="back()" aria-label="返回">
+            <svg viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+          </button>
+          <div class="ab-title">管理单词组</div>
+        </header>
+        <div class="body">
+          <p class="anno">管理 › 编辑 / 删除单词组</p>
+          <div id="wordManageList"></div>
+        </div>
+      </section>
+
+      <!-- ================= 11 单词组复习 ================= -->
+      <section class="screen" id="screen-wordReview">
+        <header class="appbar">
+          <button class="icon-btn" onclick="back()" aria-label="返回">
+            <svg viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+          </button>
+          <div class="ab-title">复习单词组</div>
+        </header>
+        <div class="body">
+          <p class="anno">AppBar › 组进度 › 闪卡（中文遮挡） › BottomAppBar</p>
+
+          <div id="reviewBody">
+            <div class="review-head">
+              <div class="row-between">
+                <span id="reviewGroupTitle">11月27日 · 第 3 组</span>
+                <span id="reviewCounter">第 1 / 10 词</span>
+              </div>
+              <div class="linear"><span id="reviewBar" style="width:0%"></span></div>
+            </div>
+
+            <div class="flashcard" id="flashcard">
+              <div class="word-big" id="wordBig">ambiguous</div>
+              <div class="word-phonetic" id="wordPhonetic">/æmˈbɪɡjuəs/</div>
+              <div class="word-cover" id="wordCover">
+                <span class="cover-bar"></span>
+                <span class="cover-bar short"></span>
+                <span class="cover-tip">中文已遮挡 · 点击卡片显示</span>
+              </div>
+              <div class="word-reveal">
+                <div class="word-meaning" id="wordMeaning">adj. 模棱两可的；含糊不清的</div>
+                <div class="word-example" id="wordExample"></div>
+              </div>
+            </div>
+            <button class="btn text wide" style="margin-top:10px" onclick="saveWordPosition()">记在这里，下次继续</button>
+          </div>
+
+          <div class="review-done" id="reviewDone" hidden>
+            <div class="done-mark">
+              <svg viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+            </div>
+            <div class="done-title" id="reviewDoneTitle">本组复习完成</div>
+            <div class="done-sub" id="reviewDoneSub"></div>
+            <button class="btn filled wide" style="margin-top:20px" onclick="go('words')">返回单词首页</button>
+          </div>
+        </div>
+
+        <div class="bottom-bar" id="reviewActions">
+          <button class="btn" id="prevWordBtn" onclick="prevWord()">上一个</button>
+          <button class="btn filled" onclick="nextWord()">下一个</button>
+        </div>
+      </section>
+
+      <!-- ================= 12 导入单词 ================= -->
+      <section class="screen" id="screen-addWordGroup">
+        <header class="appbar">
+          <button class="icon-btn" onclick="back()" aria-label="返回">
+            <svg viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+          </button>
+          <div class="ab-title" id="wordImportTitle">导入单词</div>
+        </header>
+        <div class="body">
+          <p class="anno">导入向导 › 单词卡片 + 汇总确认 + FilledButton</p>
+
+          <div id="importStepView">
+            <div class="info-card">
+              今天背完的单词，一个一个录进来：<b>先填英文，再填中文</b>，点「确定」进入下一个。
+            </div>
+
+            <div class="import-card">
+              <div class="row-between">
+                <span class="step-chip" id="importStepLabel">第 1 个单词</span>
+                <span class="section-note" id="importEnteredCount">已录入 0 个</span>
+              </div>
+
+              <div class="field" style="margin-top:16px">
+                <label class="field-label" for="importEn">英文</label>
+                <input class="text-input" id="importEn" maxlength="40" placeholder="例如：ambiguous" autocomplete="off"
+                  onkeydown="if(event.key==='Enter'){event.preventDefault(); document.getElementById('importZh').focus();}">
+              </div>
+
+              <div class="field">
+                <label class="field-label" for="importZh">中文</label>
+                <input class="text-input" id="importZh" maxlength="60" placeholder="例如：模棱两可的" autocomplete="off"
+                  onkeydown="if(event.key==='Enter'){event.preventDefault(); confirmImportStep();}">
+              </div>
+
+              <div class="import-actions">
+                <button class="btn" id="importFinishBtn" onclick="finishImport()">完成录入</button>
+                <button class="btn filled" id="importConfirmBtn" onclick="confirmImportStep()">确定，下一个</button>
+              </div>
+              <button class="btn text wide" id="importCancelEditBtn" style="margin-top:8px;display:none" onclick="cancelImportEdit()">取消修改</button>
+            </div>
+          </div>
+
+          <div id="importSummaryView" hidden>
+            <div class="import-card">
+              <div class="row-between">
+                <div class="item-title" id="importSummaryTitle">请确认今天导入的单词</div>
+                <span class="step-chip" id="importSummaryCount">共 0 个</span>
+              </div>
+              <div class="item-sub" id="importSummarySub">确认后会打包成一组，明天开始按组复习；有错可以点「修改」。</div>
+            </div>
+
+            <div class="card list-card" id="importSummaryList"></div>
+
+            <div class="import-actions">
+              <button class="btn" onclick="backToImportStep()">继续添加</button>
+              <button class="btn filled" id="importSaveBtn" onclick="confirmImportGroup()">确认导入</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 12.1 术语库 ================= -->
+      <section class="screen" id="screen-terms">
+        <header class="appbar">
+          <div class="ab-title">术语库</div>
+          <button class="text-btn" onclick="openTermManage()">管理</button>
+          <button class="icon-btn" onclick="openTermForm()" aria-label="添加术语">
+            <svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+          </button>
+        </header>
+        <div class="body">
+          <p class="anno">Scaffold › AppBar(56) › 搜索 + 查询 › ListView(术语卡)</p>
+
+          <div class="term-search">
+            <input class="text-input" id="termSearch" placeholder="搜简称、全称或含义" autocomplete="off"
+              onkeydown="if(event.key==='Enter'){event.preventDefault(); applyTermSearch();}">
+            <button class="btn filled" onclick="applyTermSearch()">查询</button>
+          </div>
+
+          <div class="section-head">
+            <span class="section-title" id="termCountTitle">全部术语（0）</span>
+            <span class="section-note">按简称排序</span>
+          </div>
+          <div id="termList"></div>
+        </div>
+      </section>
+
+      <!-- ================= 12.2 术语详情 ================= -->
+      <section class="screen" id="screen-termDetail">
+        <header class="appbar">
+          <button class="icon-btn" onclick="back()" aria-label="返回">
+            <svg viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+          </button>
+          <div class="ab-title">术语详情</div>
+        </header>
+        <div class="body">
+          <p class="anno">AppBar › 术语卡 › 全称 / 中文 / 说明</p>
+          <div id="termDetailHero"></div>
+          <div class="card" id="termDetailDesc"></div>
+        </div>
+      </section>
+
+      <!-- ================= 12.3 管理术语 ================= -->
+      <section class="screen" id="screen-termManage">
+        <header class="appbar">
+          <button class="icon-btn" onclick="back()" aria-label="返回">
+            <svg viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+          </button>
+          <div class="ab-title">管理术语</div>
+        </header>
+        <div class="body">
+          <p class="anno">管理 › 编辑 / 删除术语</p>
+          <div id="termManageList"></div>
+        </div>
+      </section>
+
+      <!-- ================= 12.4 添加 / 编辑术语 ================= -->
+      <section class="screen" id="screen-termForm">
+        <header class="appbar">
+          <button class="icon-btn" onclick="back()" aria-label="返回">
+            <svg viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+          </button>
+          <div class="ab-title" id="termFormTitle">添加术语</div>
+        </header>
+        <div class="body">
+          <p class="anno">Form › 简称 / 全称 / 含义 / 说明</p>
+
+          <div class="field">
+            <label class="field-label" for="termAbbr">简称 / 术语</label>
+            <input class="text-input" id="termAbbr" maxlength="20" placeholder="例如：TCP" autocomplete="off">
+          </div>
+          <div class="field">
+            <label class="field-label" for="termFull">英文全称（可选）</label>
+            <input class="text-input" id="termFull" maxlength="60" placeholder="例如：Transmission Control Protocol" autocomplete="off">
+          </div>
+          <div class="field">
+            <label class="field-label" for="termCn">中文含义</label>
+            <input class="text-input" id="termCn" maxlength="40" placeholder="例如：传输控制协议" autocomplete="off">
+          </div>
+          <div class="field">
+            <label class="field-label" for="termDesc">解释 / 备注（可选）</label>
+            <textarea class="text-area" id="termDesc" style="min-height:110px" placeholder="这个术语是什么意思、常见场景、容易混淆的点……"></textarea>
+          </div>
+          <div class="info-card">只需要填写「简称 / 术语」和「中文含义」；全称和解释可以后补。</div>
+          <button class="btn filled wide" id="termSaveBtn" onclick="saveTermForm()">保存</button>
+        </div>
+      </section>
+
+      <!-- ================= 13 已归档 ================= -->
+      <section class="screen" id="screen-archive">
+        <header class="appbar">
+          <button class="icon-btn" onclick="back()" aria-label="返回">
+            <svg viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+          </button>
+          <div class="ab-title">已归档</div>
+        </header>
+        <div class="body">
+          <p class="anno">ListView › Card（只读，不再提醒）</p>
+
+          <div id="archiveList"></div>
+
+          <div class="info-card">
+            考试结束后科目自动归档，不再产生复习提醒；归档内容仅用于回顾。
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 14 我的 ================= -->
+      <section class="screen" id="screen-profile">
+        <header class="appbar">
+          <button class="icon-btn" onclick="back()" aria-label="返回">
+            <svg viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+          </button>
+          <div class="ab-title">我的</div>
+        </header>
+        <div class="body">
+          <p class="anno">ListView › Card(概况) + SwitchListTile + ListTile + Divider</p>
+
+          <div class="stat-row">
+            <div class="stat-card stat-primary"><span>今日待复习</span><b id="profileDue">6</b><small>知识点</small></div>
+            <div class="stat-card stat-success"><span>已掌握</span><b id="profileMastered">1</b><small>知识点</small></div>
+            <div class="stat-card stat-tertiary"><span>已归档</span><b id="profileArchived">1</b><small>科目</small></div>
+          </div>
+
+          <div class="card list-card">
+            <div class="tile-row" id="notifyTile">
+              <div class="tile-icon">
+                <svg viewBox="0 0 24 24"><path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5S10.5 3.17 10.5 4v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></svg>
+              </div>
+              <div class="tile-main">
+                <div class="item-title">桌面提醒</div>
+                <div class="item-sub">浏览器通知 · 每天首次打开时提醒</div>
+              </div>
+              <span class="switch" id="notifySwitch" onclick="toggleNotify()"><span></span></span>
+            </div>
+            <div class="tile-row" data-go="archive">
+              <div class="tile-icon">
+                <svg viewBox="0 0 24 24"><path d="M20 6h-8l-2-2H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2z"/></svg>
+              </div>
+              <div class="tile-main">
+                <div class="item-title">已归档科目</div>
+                <div class="item-sub" id="profileArchiveSub">1 个科目</div>
+              </div>
+              <span class="chev">›</span>
+            </div>
+            <div class="tile-row">
+              <div class="tile-icon">
+                <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
+              </div>
+              <div class="tile-main">
+                <div class="item-title">复习计划说明</div>
+                <div class="item-sub">固定节点 + 考前总复习</div>
+              </div>
+              <span class="chev">›</span>
+            </div>
+            <div class="tile-row">
+              <div class="tile-icon">
+                <svg viewBox="0 0 24 24"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>
+              </div>
+              <div class="tile-main">
+                <div class="item-title">关于忆曲线</div>
+                <div class="item-sub">版本 1.0 · 离线复习提醒</div>
+              </div>
+              <span class="chev">›</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </div>
+
+    <nav class="navbar" id="navbar">
+      <div class="nav-item" data-root="poems">
+        <span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M18 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM6 4h5v8l-2.5-1.5L6 12V4z"/></svg></span>
+        <span>诗词集</span>
+      </div>
+      <div class="nav-item active" data-root="today">
+        <span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M9 21c0 .55.45 1 1 1h4c.55 0 1-.45 1-1v-1H9v1zm3-19C8.14 2 5 5.14 5 9c0 2.38 1.19 4.47 3 5.74V17c0 .55.45 1 1 1h6c.55 0 1-.45 1-1v-2.26c1.81-1.27 3-3.36 3-5.74 0-3.86-3.14-7-7-7z"/></svg></span>
+        <span>知识点</span>
+        <span class="nav-badge" id="badgeToday" hidden>0</span>
+      </div>
+      <div class="nav-item" data-root="terms">
+        <span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M9.4 16.6L4.8 12l4.6-4.6L8 6l-6 6 6 6 1.4-1.4zm5.2 0l4.6-4.6-4.6-4.6L16 6l6 6-6 6-1.4-1.4z"/></svg></span>
+        <span>术语库</span>
+      </div>
+      <div class="nav-item" data-root="words">
+        <span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M12.87 15.07l-2.54-2.51.03-.03c1.74-1.94 2.98-4.17 3.71-6.53H17V4h-7V2H8v2H1v1.99h11.17C11.5 7.92 10.44 9.75 9 11.35 8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11.76-2.04zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2l-4.5-12zm-2.62 7l1.62-4.33L19.12 17h-3.24z"/></svg></span>
+        <span>六级单词</span>
+        <span class="nav-badge" id="badgeWords" hidden>0</span>
+      </div>
+    </nav>
+
+    <div class="snackbar" id="snackbar"></div>
+
+    <div class="overlay" id="datePickerOverlay" hidden>
+      <div class="dialog">
+        <div class="dlg-title" id="datePickerTitle">选择考试日期</div>
+        <div class="dlg-sub">2026年12月　‹　›</div>
+        <div class="cal-head">
+          <span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span>
+        </div>
+        <div class="cal-grid">
+          <span class="cal-cell"></span><span class="cal-cell"></span>
+          <span class="cal-cell"><span>1</span></span><span class="cal-cell"><span>2</span></span>
+          <span class="cal-cell"><span>3</span></span><span class="cal-cell"><span>4</span></span>
+          <span class="cal-cell"><span>5</span></span><span class="cal-cell"><span>6</span></span>
+          <span class="cal-cell"><span>7</span></span><span class="cal-cell"><span>8</span></span>
+          <span class="cal-cell"><span>9</span></span><span class="cal-cell"><span>10</span></span>
+          <span class="cal-cell"><span>11</span></span><span class="cal-cell"><span>12</span></span>
+          <span class="cal-cell"><span>13</span></span><span class="cal-cell"><span>14</span></span>
+          <span class="cal-cell"><span>15</span></span><span class="cal-cell sel"><span>16</span></span>
+          <span class="cal-cell"><span>17</span></span><span class="cal-cell"><span>18</span></span>
+          <span class="cal-cell"><span>19</span></span><span class="cal-cell"><span>20</span></span>
+          <span class="cal-cell"><span>21</span></span><span class="cal-cell"><span>22</span></span>
+          <span class="cal-cell"><span>23</span></span><span class="cal-cell"><span>24</span></span>
+          <span class="cal-cell"><span>25</span></span><span class="cal-cell"><span>26</span></span>
+          <span class="cal-cell"><span>27</span></span><span class="cal-cell"><span>28</span></span>
+          <span class="cal-cell"><span>29</span></span><span class="cal-cell"><span>30</span></span>
+          <span class="cal-cell"><span>31</span></span><span class="cal-cell"></span><span class="cal-cell"></span>
+        </div>
+        <div class="dlg-actions">
+          <button class="btn text" onclick="closeDatePicker()">取消</button>
+          <button class="btn text" onclick="pickDate()">确定</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footnote">
+    视觉稿：固定 375×812，按 Material 3 参数排版；诗词集、知识点、术语库与六级单词均已接入浏览器本地存储，刷新不丢数据。
+  </div>
+</div>
+
+<script>
+/* ================= 工具 ================= */
+function $(sel){ return document.querySelector(sel); }
+function $$(sel){ return Array.prototype.slice.call(document.querySelectorAll(sel)); }
+function esc(v){
+  return String(v == null ? '' : v).replace(/[&<>"']/g, function(c){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+  });
+}
+function uid(){ return 'poem-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+
+/* ================= 导航 ================= */
+var ROOTS = ['poems', 'today', 'terms', 'words'];
+var CHAINS = {
+  poems: ['poems'],
+  today: ['today'],
+  terms: ['terms'],
+  words: ['words'],
+  poemDetail: ['poems', 'poemDetail'],
+  addPoem: ['poems', 'addPoem'],
+  subjects: ['today', 'subjects'],
+  subjectDetail: ['today', 'subjects', 'subjectDetail'],
+  pointDetail: ['today', 'subjects', 'subjectDetail', 'pointDetail'],
+  addSubject: ['today', 'subjects', 'addSubject'],
+  addPoint: ['today', 'subjects', 'subjectDetail', 'addPoint'],
+  profile: ['today', 'profile'],
+  archive: ['today', 'profile', 'archive'],
+  wordReview: ['words', 'wordReview'],
+  addWordGroup: ['words', 'addWordGroup'],
+  termDetail: ['terms', 'termDetail'],
+  termManage: ['terms', 'termManage'],
+  termForm: ['terms', 'termForm']
+};
+var stack = ['today'];
+var current = 'today';
+var navAnim = 'fade';
+
+function render(){
+  var anim = navAnim;
+  navAnim = 'fade';
+  if(current !== 'poemDetail') clearPoemHero();
+  $$('.screen').forEach(function(el){
+    el.classList.remove('anim-push', 'anim-pop', 'anim-fade');
+    el.classList.toggle('active', el.id === 'screen-' + current);
+  });
+  var isRoot = ROOTS.indexOf(current) !== -1;
+  $('#navbar').hidden = !isRoot;
+  $$('.nav-item').forEach(function(el){
+    el.classList.toggle('active', el.dataset.root === current);
+  });
+  $('#jump').value = current;
+  var body = document.querySelector('#screen-' + current + ' .body');
+  if(body) body.scrollTop = 0;
+  hideSnack();
+  if(current === 'wordReview') renderWordReviewPage();
+  if(current === 'wordManage') renderWordManage();
+  if(current === 'poemManage') renderPoemManage();
+  if(current === 'terms') renderTerms();
+  if(current === 'termDetail' && currentTermId) fillTermDetail(currentTermId);
+  if(current === 'termManage') renderTermManage();
+  if(current === 'today') renderTodayKnowledge();
+  if(current === 'subjects') renderSubjectList();
+  if(current === 'subjectDetail') renderSubjectDetail();
+  if(current === 'subjectManage') renderSubjectManage();
+  if(current === 'pointDetail') renderPointDetail();
+  if(current === 'archive') renderArchive();
+  if(current === 'profile') renderProfileStats();
+  var activeEl = document.getElementById('screen-' + current);
+  if(activeEl && (anim === 'push' || anim === 'pop' || anim === 'fade')){
+    void activeEl.offsetWidth;
+    activeEl.classList.add('anim-' + anim);
+    setTimeout(function(){ activeEl.classList.remove('anim-' + anim); }, 400);
+  }
+  renderNavBadges();
+}
+
+function go(name, anim){
+  if(name === current) return;
+  navAnim = anim || 'push';
+  closeDatePicker();
+  if(ROOTS.indexOf(name) !== -1){
+    stack = [name];
+  }else if(name === 'pointDetail'){
+    stack = stack.concat(['pointDetail']);
+  }else if(CHAINS[name]){
+    stack = CHAINS[name].slice();
+  }else{
+    stack = stack.concat([name]);
+  }
+  current = name;
+  render();
+}
+
+function back(){
+  closeDatePicker();
+  navAnim = 'pop';
+  if(stack.length > 1){
+    stack.pop();
+    current = stack[stack.length - 1];
+  }
+  render();
+}
+
+function openSubjectForm(isEdit){
+  var fromManage = (current === 'subjectManage');
+  var target = isEdit ? findSubject(currentSubjectId) : null;
+  editingSubjectId = target ? target.id : null;
+  document.getElementById('subjectFormTitle').textContent = target ? '编辑科目' : '添加科目';
+  document.getElementById('subjectNameInput').value = target ? target.name : '';
+  subjectFormDate = target ? target.examISO : '';
+  pickedDate = subjectFormDate;
+  updateSubjectDateField();
+  closeDatePicker();
+  if(target){
+    stack = fromManage
+      ? ['today', 'subjects', 'subjectDetail', 'subjectManage', 'addSubject']
+      : ['today', 'subjects', 'subjectDetail', 'addSubject'];
+    current = 'addSubject';
+    navAnim = 'push';
+    render();
+  }else{
+    go('addSubject');
+  }
+}
+
+var datePickerMode = 'subject';
+function openDatePicker(mode){
+  datePickerMode = mode || 'subject';
+  var title = document.getElementById('datePickerTitle');
+  if(title) title.textContent = datePickerMode === 'wordExam' ? '选择六级考试日期' : '选择考试日期';
+  if(datePickerMode === 'wordExam'){
+    pickedDate = wordExam || WORD_EXAM_DEFAULT;
+  }else{
+    pickedDate = subjectFormDate || pickedDate || '2026-12-16';
+  }
+  highlightCalendar(pickedDate);
+  $('#datePickerOverlay').hidden = false;
+}
+function closeDatePicker(){ $('#datePickerOverlay').hidden = true; }
+function pickDate(){
+  if(datePickerMode === 'wordExam'){
+    if(pickedDate){
+      wordExam = pickedDate;
+      saveWordExam();
+      datePickerMode = 'subject';
+      closeDatePicker();
+      renderWordHome();
+      renderWordManage();
+      renderNavBadges();
+      showSnack('六级考试日期已更新为 ' + fmtMDISO(wordExam));
+    }else{
+      closeDatePicker();
+    }
+    return;
+  }
+  if(pickedDate) subjectFormDate = pickedDate;
+  updateSubjectDateField();
+  closeDatePicker();
+}
+function openWordExamPicker(){ openDatePicker('wordExam'); }
+
+/* ================= 轻提示 ================= */
+var snackTimer = null;
+function showSnack(msg){
+  var el = $('#snackbar');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(snackTimer);
+  snackTimer = setTimeout(function(){ el.classList.remove('show'); }, 2400);
+}
+function hideSnack(){
+  var el = $('#snackbar');
+  if(el) el.classList.remove('show');
+}
+function saveDemo(msg){
+  back();
+  showSnack(msg);
+}
+
+/* ================= 诗词集 ================= */
+var POEM_KEY = 'yiquxian.poems.v1';
+var DEFAULT_POEM = {
+  id: 'poem-seed-rumengling',
+  title: '《如梦令·常记溪亭日暮》',
+  author: '李清照',
+  content: '常记溪亭日暮，沉醉不知归路。\n兴尽晚回舟，误入藕花深处。\n争渡，争渡，惊起一滩鸥鹭。'
+};
+var poems = loadPoems();
+var currentPoemId = null;
+var editingPoemId = null;
+
+function loadPoems(){
+  try{
+    var raw = localStorage.getItem(POEM_KEY);
+    if(raw !== null){
+      var arr = JSON.parse(raw);
+      if(Array.isArray(arr)) return arr;
+    }
+  }catch(err){
+    console.warn(err);
+  }
+  var seed = [DEFAULT_POEM];
+  try{ localStorage.setItem(POEM_KEY, JSON.stringify(seed)); }catch(err){ console.warn(err); }
+  return seed;
+}
+function savePoems(){
+  localStorage.setItem(POEM_KEY, JSON.stringify(poems));
+}
+function findPoem(id){
+  for(var i = 0; i < poems.length; i++){
+    if(poems[i].id === id) return poems[i];
+  }
+  return null;
+}
+function renderPoems(){
+  var grid = $('#poemGrid');
+  var count = $('#poemCount');
+  if(!grid) return;
+  var qEl = $('#poemSearch');
+  var q = qEl ? qEl.value.trim().toLowerCase() : '';
+  var list = poems.filter(function(p){
+    if(!q) return true;
+    return (p.title + ' ' + (p.author || '') + ' ' + p.content).toLowerCase().indexOf(q) !== -1;
+  });
+  count.textContent = q ? '搜索结果（' + list.length + '）' : '我喜欢的诗词（' + poems.length + '）';
+  if(!list.length){
+    grid.innerHTML = '<div class="empty-state">'
+      + '<div class="empty-mark">' + (q ? '搜' : '诗') + '</div>'
+      + '<p>' + (q ? '没有找到匹配的诗词<br>换个关键词试试' : '还没有喜欢的诗词<br>添加第一首，就会生成一张标题卡片') + '</p>'
+      + (q ? '' : '<button class="btn filled" onclick="openPoemForm()">添加诗词</button>')
+      + '</div>';
+    return;
+  }
+  grid.innerHTML = list.map(function(p){
+    return '<div class="poem-card" data-poem="' + p.id + '">'
+      + '<div class="poem-name">' + esc(p.title) + '</div>'
+      + '</div>';
+  }).join('');
+}
+function openPoemManage(){
+  stack = ['poems', 'poemManage'];
+  current = 'poemManage';
+  navAnim = 'push';
+  render();
+}
+function renderPoemManage(){
+  var list = document.getElementById('poemManageList');
+  if(!list) return;
+  var hero = '<div class="manage-hero">'
+    + '<div class="row-between"><span class="mode-chip">管理模式</span>'
+    + '<button class="btn small filled" onclick="openPoemForm(null, true)">添加诗词</button></div>'
+    + '<div class="manage-hero-title">我喜欢的诗词</div>'
+    + '<div class="manage-hero-meta">共 ' + poems.length + ' 首 · 编辑或删除只在这里进行</div>'
+    + '</div>';
+  if(!poems.length){
+    list.innerHTML = hero
+      + '<div class="empty-state" style="padding:28px 22px"><div class="empty-mark">诗</div><p>还没有诗词<br>添加第一首喜欢的诗或词</p><button class="btn filled" onclick="openPoemForm(null, true)">添加诗词</button></div>';
+    return;
+  }
+  list.innerHTML = hero
+    + '<div class="section-head"><span class="section-title">全部诗词（' + poems.length + '）</span></div>'
+    + poems.map(function(p){
+        var flat = (p.content || '').replace(/\s+/g, ' ');
+        var preview = flat.slice(0, 20) + (flat.length > 20 ? '…' : '');
+        return '<div class="manage-item">'
+          + '<div class="manage-leading paper-leading">诗</div>'
+          + '<div class="manage-info">'
+          + '<div class="manage-title-row"><span class="manage-title">' + esc(p.title) + '</span></div>'
+          + '<div class="manage-meta">' + esc(p.author || '佚名') + (preview ? ' · ' + esc(preview) : '') + '</div>'
+          + '</div>'
+          + manageActionButtons("openPoemForm('" + p.id + "', true)", "deletePoemById('" + p.id + "')")
+          + '</div>';
+      }).join('');
+}
+function openPoemForm(id, fromManage){
+  var p = id ? findPoem(id) : null;
+  editingPoemId = p ? p.id : null;
+  var title = document.getElementById('poemFormTitle');
+  if(title) title.textContent = p ? '编辑诗词' : '添加诗词';
+  var save = document.getElementById('poemSaveBtn');
+  if(save) save.textContent = p ? '保存修改' : '保存';
+  var titleInput = document.getElementById('poemTitle');
+  var authorInput = document.getElementById('poemAuthor');
+  var contentInput = document.getElementById('poemContent');
+  if(p){
+    titleInput.value = p.title;
+    authorInput.value = p.author || '';
+    contentInput.value = p.content;
+  }else{
+    titleInput.value = '';
+    authorInput.value = '';
+    contentInput.value = '';
+  }
+  if(p || fromManage){
+    stack = ['poems', 'poemManage', 'addPoem'];
+    current = 'addPoem';
+    navAnim = 'push';
+    render();
+  }else{
+    go('addPoem');
+  }
+}
+function fillPoemDetail(id){
+  var p = findPoem(id);
+  currentPoemId = p ? p.id : null;
+  $('#poemDetailTitle').textContent = p ? p.title : '暂无诗词';
+  $('#poemDetailAuthor').textContent = p ? (p.author || '佚名') : '';
+  $('#poemDetailContent').textContent = p ? p.content : '先到诗词集添加一首吧。';
+}
+function openPoem(id){
+  fillPoemDetail(id);
+  go('poemDetail');
+}
+var heroTimer = null;
+function clearPoemHero(){
+  var phone = document.getElementById('phone');
+  if(phone){
+    var els = phone.querySelectorAll('.poem-hero, .hero-dim');
+    for(var i = 0; i < els.length; i++){
+      if(els[i].parentNode) els[i].parentNode.removeChild(els[i]);
+    }
+  }
+  var paper = document.querySelector('#screen-poemDetail .poem-paper');
+  if(paper) paper.classList.remove('hero-hidden');
+  clearTimeout(heroTimer);
+}
+function openPoemWithHero(id, cardEl){
+  var poem = findPoem(id);
+  if(!poem || !cardEl){ openPoem(id); return; }
+  var phone = document.getElementById('phone');
+  var phoneRect = phone.getBoundingClientRect();
+  var srcRect = cardEl.getBoundingClientRect();
+  clearPoemHero();
+  fillPoemDetail(id);
+  go('poemDetail', 'none');
+  var paper = document.querySelector('#screen-poemDetail .poem-paper');
+  if(!paper) return;
+  paper.classList.add('hero-hidden');
+  var targetRect = paper.getBoundingClientRect();
+  var dim = document.createElement('div');
+  dim.className = 'hero-dim';
+  var clone = document.createElement('div');
+  clone.className = 'poem-hero';
+  clone.textContent = poem.title;
+  clone.style.left = (srcRect.left - phoneRect.left) + 'px';
+  clone.style.top = (srcRect.top - phoneRect.top) + 'px';
+  clone.style.width = srcRect.width + 'px';
+  clone.style.height = srcRect.height + 'px';
+  phone.appendChild(dim);
+  phone.appendChild(clone);
+  void clone.offsetWidth;
+  requestAnimationFrame(function(){
+    dim.classList.add('show');
+    clone.style.left = (targetRect.left - phoneRect.left) + 'px';
+    clone.style.top = (targetRect.top - phoneRect.top) + 'px';
+    clone.style.width = targetRect.width + 'px';
+    clone.style.height = targetRect.height + 'px';
+    clone.style.padding = '26px 24px';
+    clone.style.fontSize = '22px';
+  });
+  heroTimer = setTimeout(function(){
+    paper.classList.remove('hero-hidden');
+    clone.style.opacity = '0';
+    dim.classList.remove('show');
+    setTimeout(function(){
+      if(clone.parentNode) clone.parentNode.removeChild(clone);
+      if(dim.parentNode) dim.parentNode.removeChild(dim);
+    }, 200);
+  }, 380);
+}
+function deletePoemById(id){
+  var p = findPoem(id);
+  if(!p) return;
+  if(!confirm('删除「' + p.title + '」？')) return;
+  var wasDetail = (current === 'poemDetail');
+  poems = poems.filter(function(x){ return x.id !== p.id; });
+  savePoems();
+  renderPoems();
+  renderPoemManage();
+  if(wasDetail) back();
+  showSnack('已删除');
+}
+function deletePoem(){ deletePoemById(currentPoemId); }
+
+$('#poemForm').addEventListener('submit', function(e){
+  e.preventDefault();
+  var title = $('#poemTitle').value.trim();
+  var author = $('#poemAuthor').value.trim();
+  var content = $('#poemContent').value.trim();
+  if(!title || !content){
+    showSnack('标题和正文不能为空');
+    return;
+  }
+  if(editingPoemId){
+    var editing = findPoem(editingPoemId);
+    if(editing){
+      editing.title = title;
+      editing.author = author;
+      editing.content = content;
+    }
+    savePoems();
+    renderPoems();
+    renderPoemManage();
+    $('#poemForm').reset();
+    editingPoemId = null;
+    back();
+    showSnack('已保存修改');
+    return;
+  }
+  poems.unshift({ id: uid(), title: title, author: author, content: content });
+  savePoems();
+  renderPoems();
+  renderPoemManage();
+  $('#poemForm').reset();
+  back();
+  showSnack('已保存，诗词集只显示标题卡片');
+});
+
+/* ================= 六级单词：按天导入、按组复习 ================= */
+var WORD_EXAM_KEY = 'yiquxian.wordExam.v1';
+var WORD_EXAM_DEFAULT = '2026-12-19';
+var WORD_OFFSETS = [1, 2, 4, 7, 15, 30];
+var wordExam = loadWordExam();
+var GROUP_KEY = 'yiquxian.wordgroups.v1';
+var groups = loadWordGroups();
+var reviewGroupId = null;
+var reviewIndex = 0;
+var reviewRevealed = false;
+var reviewFinished = false;
+var editingGroupId = null;
+
+function loadWordExam(){
+  try{
+    var v = localStorage.getItem(WORD_EXAM_KEY);
+    if(v && /^\d{4}-\d{2}-\d{2}$/.test(v)) return v;
+  }catch(err){ console.warn(err); }
+  return WORD_EXAM_DEFAULT;
+}
+function saveWordExam(){
+  try{ localStorage.setItem(WORD_EXAM_KEY, wordExam); }catch(err){ console.warn(err); }
+}
+function wordExamPassed(){ return diffISO(todayISO(), wordExam) < 0; }
+
+function pad2(n){ return (n < 10 ? '0' : '') + n; }
+function toISO(d){ return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+function todayISO(){ return toISO(new Date()); }
+function fromISO(s){ var p = s.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
+function addDaysISO(s, n){ var d = fromISO(s); d.setDate(d.getDate() + n); return toISO(d); }
+function diffISO(a, b){ return Math.round((fromISO(b) - fromISO(a)) / 86400000); }
+function fmtMDISO(s){ var d = fromISO(s); return (d.getMonth() + 1) + '月' + d.getDate() + '日'; }
+
+function seedWordGroups(){
+  var t = todayISO();
+  return [
+    { id: 'wg-seed-3', date: addDaysISO(t, -1), no: 3, step: 0, reviewedOn: null, words: [
+      { w: 'ambiguous', p: '/æmˈbɪɡjuəs/', m: 'adj. 模棱两可的；含糊不清的', e: '' },
+      { w: 'deteriorate', p: '/dɪˈtɪəriəreɪt/', m: 'v. 恶化；退化', e: '' },
+      { w: 'discrepancy', p: '/dɪsˈkrepənsi/', m: 'n. 差异；不一致', e: '' },
+      { w: 'coherent', p: '/kəʊˈhɪərənt/', m: 'adj. 连贯的；条理清楚的', e: '' },
+      { w: 'inevitable', p: '/ɪnˈevɪtəbl/', m: 'adj. 不可避免的', e: '' },
+      { w: 'profound', p: '/prəˈfaʊnd/', m: 'adj. 深刻的；深远的', e: '' },
+      { w: 'reluctant', p: '/rɪˈlʌktənt/', m: 'adj. 不情愿的', e: '' },
+      { w: 'subtle', p: '/ˈsʌtl/', m: 'adj. 微妙的；不易察觉的', e: '' },
+      { w: 'vulnerable', p: '/ˈvʌlnərəbl/', m: 'adj. 脆弱的', e: '' },
+      { w: 'withstand', p: '/wɪðˈstænd/', m: 'v. 承受；抵挡', e: '' }
+    ]},
+    { id: 'wg-seed-2', date: addDaysISO(t, -3), no: 2, step: 1, reviewedOn: null, words: [
+      { w: 'accumulate', p: '/əˈkjuːmjəleɪt/', m: 'v. 积累', e: '' },
+      { w: 'compromise', p: '/ˈkɒmprəmaɪz/', m: 'n. 妥协；折中', e: '' },
+      { w: 'eliminate', p: '/ɪˈlɪmɪneɪt/', m: 'v. 消除', e: '' },
+      { w: 'fluctuate', p: '/ˈflʌktʃueɪt/', m: 'v. 波动', e: '' },
+      { w: 'hypothesis', p: '/haɪˈpɒθəsɪs/', m: 'n. 假设', e: '' },
+      { w: 'indicate', p: '/ˈɪndɪkeɪt/', m: 'v. 表明', e: '' },
+      { w: 'justify', p: '/ˈdʒʌstɪfaɪ/', m: 'v. 证明…合理', e: '' },
+      { w: 'modify', p: '/ˈmɒdɪfaɪ/', m: 'v. 修改；调整', e: '' }
+    ]}
+  ];
+}
+function loadWordGroups(){
+  try{
+    var raw = localStorage.getItem(GROUP_KEY);
+    if(raw !== null){
+      var arr = JSON.parse(raw);
+      if(Array.isArray(arr)) return arr;
+    }
+  }catch(err){ console.warn(err); }
+  var seed = seedWordGroups();
+  try{ localStorage.setItem(GROUP_KEY, JSON.stringify(seed)); }catch(err){ console.warn(err); }
+  return seed;
+}
+function saveGroups(){ localStorage.setItem(GROUP_KEY, JSON.stringify(groups)); }
+function findGroup(id){
+  for(var i = 0; i < groups.length; i++){ if(groups[i].id === id) return groups[i]; }
+  return null;
+}
+function wordGroupNodes(g){
+  var total = diffISO(g.date, wordExam);
+  var offs = WORD_OFFSETS.filter(function(d){ return d < total; });
+  var nodes = offs.map(function(d){ return addDaysISO(g.date, d); });
+  var preRaw = addDaysISO(wordExam, -1);
+  var pre = preRaw < g.date ? g.date : preRaw;
+  if(!nodes.length || nodes[nodes.length - 1] !== pre) nodes.push(pre);
+  return nodes;
+}
+function groupDueDate(g){
+  var nodes = wordGroupNodes(g);
+  return g.step < nodes.length ? nodes[g.step] : null;
+}
+function groupStatus(g){
+  var due = groupDueDate(g);
+  var t = todayISO();
+  if(g.reviewedOn === t) return { kind: 'reviewed', due: due };
+  if(!due) return { kind: 'done' };
+  var d = diffISO(t, due);
+  if(d < 0) return { kind: 'overdue', days: -d, due: due };
+  if(d === 0) return { kind: 'today', due: due };
+  return { kind: 'future', days: d, due: due };
+}
+function dueGroupList(){
+  if(wordExamPassed()) return [];
+  var out = [];
+  groups.forEach(function(g){
+    var st = groupStatus(g);
+    if(st.kind === 'today' || st.kind === 'overdue') out.push({ g: g, st: st });
+  });
+  out.sort(function(a, b){ return a.st.due < b.st.due ? -1 : a.st.due > b.st.due ? 1 : 0; });
+  return out;
+}
+function groupCardHTML(g, st, kind){
+  var d = fromISO(g.date);
+  var cls = 'card group-card';
+  var badge = '', foot = '';
+  if(kind === 'due'){
+    badge = st.kind === 'overdue'
+      ? '<span class="badge overdue">逾期 ' + st.days + ' 天</span>'
+      : '<span class="badge today">今天</span>';
+    foot = '点击进入 · 中文遮挡复习';
+  }else if(kind === 'today'){
+    cls += ' future';
+    badge = '<span class="badge future">已打包</span>';
+    foot = '明天开始第一次复习';
+  }else{
+    cls += ' done-card';
+    badge = '<span class="badge done">已复习</span>';
+    var next = groupDueDate(g);
+    foot = next ? '下次复习：' + fmtMDISO(next) : '本组全部节点已完成';
+  }
+  var meta = g.words.length + ' 词';
+  if(kind === 'due') meta += ' · 第 ' + (g.step + 1) + ' 次复习';
+  else if(kind === 'today') meta += ' · 今天导入';
+  else meta += ' · 今天已复习';
+  if(kind === 'due' && g.resumeIndex > 0){
+    foot = '上次停在第 ' + (g.resumeIndex + 1) + ' 词 · 点击继续';
+  }
+  return '<article class="' + cls + '"' + (kind === 'due' ? ' data-group="' + g.id + '"' : '') + '>'
+    + '<div class="date-tile"><b>' + d.getDate() + '</b><span>' + (d.getMonth() + 1) + '月</span></div>'
+    + '<div class="group-main">'
+    + '<div class="group-title-row"><span class="group-name">第 ' + g.no + ' 组</span>' + badge + '</div>'
+    + '<div class="item-sub">' + meta + '</div>'
+    + '<div class="group-foot">' + foot + '</div>'
+    + '</div>'
+    + (kind === 'due' ? '<span class="chev">›</span>' : '')
+    + '</article>';
+}
+function renderWordExamCard(){
+  var el = document.getElementById('wordExamCard');
+  if(!el) return;
+  var days = diffISO(todayISO(), wordExam);
+  var passed = days < 0;
+  var examText = passed ? '已结束' : (days === 0 ? '今天考试' : '还有 ' + days + ' 天');
+  el.innerHTML = '<div class="word-exam-card">'
+    + '<div class="exam-icon"><svg viewBox="0 0 24 24"><path d="M19 3h-1V1h-2v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V8h14v11z"/></svg></div>'
+    + '<div class="exam-main"><div class="exam-title">六级考试</div><div class="exam-sub">' + fmtMDISO(wordExam) + ' · ' + examText + '</div></div>'
+    + '<button class="text-btn" onclick="openWordExamPicker()">' + (passed ? '查看' : '修改') + '</button>'
+    + '</div>';
+}
+function renderWordHome(){
+  var t = todayISO();
+  var passed = wordExamPassed();
+  var due = dueGroupList();
+  var todayList = groups.filter(function(g){ return g.date === t && g.step === 0; });
+  var reviewed = groups.filter(function(g){ return g.reviewedOn === t; });
+
+  var dueWords = 0;
+  due.forEach(function(x){ dueWords += x.g.words.length; });
+  var todayWords = 0;
+  todayList.forEach(function(g){ todayWords += g.words.length; });
+
+  renderWordExamCard();
+  $('#wgDueGroups').textContent = due.length;
+  $('#wgDueWords').textContent = dueWords;
+  $('#wgImportedWords').textContent = todayWords;
+  $('#dueGroupTitle').textContent = '待复习的组（' + due.length + '）';
+  var dueNote = document.getElementById('dueGroupNote');
+  if(dueNote) dueNote.textContent = passed ? '复习提醒已停止' : '点击按组复习';
+
+  if(passed){
+    $('#dueGroupList').innerHTML = '<div class="info-card">六级考试已结束，复习提醒已停止。单词组仍可在「管理」中查看。</div>';
+  }else{
+    $('#dueGroupList').innerHTML = due.length
+      ? due.map(function(x){ return groupCardHTML(x.g, x.st, 'due'); }).join('')
+      : '<div class="empty-state" style="padding:28px 22px"><div class="empty-mark">✓</div><p>今天没有待复习的单词组<br>背完新词导入，明天开始复习</p><button class="btn filled" onclick="openImportWizard()">导入单词</button></div>';
+  }
+  var cta = document.getElementById('wordImportCta');
+  if(cta) cta.hidden = passed;
+  var topImport = document.getElementById('wordImportTopBtn');
+  if(topImport) topImport.hidden = passed;
+
+  $('#todayGroupWrap').hidden = !todayList.length;
+  if(todayList.length){
+    $('#todayGroupTitle').textContent = '今天已导入（' + todayList.length + ' 组）';
+    $('#todayGroupList').innerHTML = todayList.map(function(g){
+      return groupCardHTML(g, { kind: 'future' }, 'today');
+    }).join('');
+  }
+
+  $('#reviewedWrap').hidden = !reviewed.length;
+  if(reviewed.length){
+    $('#reviewedTitle').textContent = '今天已复习（' + reviewed.length + ' 组）';
+    $('#reviewedList').innerHTML = reviewed.map(function(g){
+      return groupCardHTML(g, { kind: 'reviewed' }, 'reviewed');
+    }).join('');
+  }
+  renderNavBadges();
+}
+function prepareReviewDemo(){
+  var due = dueGroupList();
+  var target = due.length ? due[0].g : (groups.length ? groups[0] : null);
+  if(target){
+    reviewGroupId = target.id;
+    reviewIndex = Math.min(Math.max(target.resumeIndex || 0, 0), Math.max(0, target.words.length - 1));
+    reviewFinished = false;
+    reviewRevealed = false;
+  }
+}
+function openGroup(id){
+  var g = findGroup(id);
+  if(!g) return;
+  if(wordExamPassed()){ showSnack('六级考试已结束，复习提醒已停止'); return; }
+  var st = groupStatus(g);
+  if(g.reviewedOn === todayISO()){ showSnack('这一组今天已经复习过了'); return; }
+  if(st.kind !== 'today' && st.kind !== 'overdue'){ showSnack('还没到复习时间，明天再来'); return; }
+  reviewGroupId = id;
+  reviewIndex = Math.min(Math.max(g.resumeIndex || 0, 0), Math.max(0, g.words.length - 1));
+  reviewFinished = false;
+  reviewRevealed = false;
+  go('wordReview');
+}
+function openGroupFromToday(id){
+  var g = findGroup(id);
+  if(!g) return;
+  if(wordExamPassed()){ showSnack('六级考试已结束，复习提醒已停止'); return; }
+  var st = groupStatus(g);
+  if(g.reviewedOn === todayISO() || (st.kind !== 'today' && st.kind !== 'overdue')) return;
+  reviewGroupId = id;
+  reviewIndex = Math.min(Math.max(g.resumeIndex || 0, 0), Math.max(0, g.words.length - 1));
+  reviewFinished = false;
+  reviewRevealed = false;
+  stack = ['today', 'wordReview'];
+  current = 'wordReview';
+  navAnim = 'push';
+  render();
+}
+function deleteWordGroup(id){
+  var g = findGroup(id);
+  if(!g) return;
+  if(!confirm('删除第 ' + g.no + ' 组（' + g.words.length + ' 词）？删除后不可恢复。')) return;
+  groups = groups.filter(function(x){ return x.id !== id; });
+  if(editingGroupId === id) editingGroupId = null;
+  if(reviewGroupId === id){ reviewGroupId = null; reviewFinished = false; }
+  saveGroups();
+  renderWordHome();
+  renderWordManage();
+  renderNavBadges();
+  showSnack('已删除该单词组');
+}
+function openWordManage(){
+  stack = ['words', 'wordManage'];
+  current = 'wordManage';
+  navAnim = 'push';
+  render();
+}
+function manageActionButtons(editCall, delCall){
+  return '<div class="manage-icon-actions">'
+    + '<button class="manage-icon" onclick="' + editCall + '" aria-label="编辑" title="编辑">'
+    + '<svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a.996.996 0 000-1.41l-2.34-2.34a.996.996 0 00-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>'
+    + '</button>'
+    + '<button class="manage-icon danger" onclick="' + delCall + '" aria-label="删除" title="删除">'
+    + '<svg viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>'
+    + '</button></div>';
+}
+function renderWordManage(){
+  var list = document.getElementById('wordManageList');
+  if(!list) return;
+  var passed = wordExamPassed();
+  var due = dueGroupList();
+  var totalWords = 0;
+  groups.forEach(function(g){ totalWords += g.words.length; });
+  var hero = '<div class="manage-hero">'
+    + '<div class="row-between"><span class="mode-chip">管理模式</span>'
+    + (passed
+        ? '<span class="badge future">已考完</span>'
+        : '<button class="btn small filled" onclick="openImportWizard(true)">导入新组</button>')
+    + '</div>'
+    + '<div class="manage-hero-title">单词组</div>'
+    + '<div class="manage-hero-meta">共 ' + groups.length + ' 组 · ' + totalWords + ' 词 · ' + due.length + ' 组待复习</div>'
+    + '</div>';
+  if(!groups.length){
+    var emptyAction = passed ? '' : '<button class="btn filled" onclick="openImportWizard(true)">导入单词</button>';
+    list.innerHTML = hero
+      + '<div class="empty-state" style="padding:28px 22px"><div class="empty-mark">词</div><p>还没有单词组<br>导入今天背过的单词，明天开始复习</p>' + emptyAction + '</div>';
+    return;
+  }
+  var sorted = groups.slice().sort(function(a, b){
+    if(a.date !== b.date) return a.date < b.date ? 1 : -1;
+    return b.no - a.no;
+  });
+  list.innerHTML = hero
+    + '<div class="section-head"><span class="section-title">全部单词组（' + groups.length + '）</span><span class="section-note">按导入日期排序</span></div>'
+    + sorted.map(function(g){
+        var st = groupStatus(g);
+        var badge, isDone = false;
+        if(passed){
+          badge = '<span class="badge future">已考完</span>';
+          isDone = true;
+        }else if(g.reviewedOn === todayISO()){
+          badge = '<span class="badge done">今天已复习</span>';
+          isDone = true;
+        }else if(st.kind === 'overdue'){
+          badge = '<span class="badge overdue">逾期 ' + st.days + ' 天</span>';
+        }else if(st.kind === 'today'){
+          badge = '<span class="badge today">今天</span>';
+        }else{
+          var next = groupDueDate(g);
+          badge = next ? '<span class="badge future">下次 ' + fmtMDISO(next) + '</span>' : '<span class="badge done">已完成</span>';
+          if(!next) isDone = true;
+        }
+        var d = fromISO(g.date);
+        return '<div class="manage-item">'
+          + '<div class="manage-leading' + (isDone ? ' done' : '') + '"><b>' + d.getDate() + '</b><span>' + (d.getMonth() + 1) + '月</span></div>'
+          + '<div class="manage-info">'
+          + '<div class="manage-title-row"><span class="manage-title">第 ' + g.no + ' 组</span>' + badge + '</div>'
+          + '<div class="manage-meta">' + g.words.length + ' 词 · 第 ' + (g.step + 1) + ' 次复习</div>'
+          + '</div>'
+          + manageActionButtons("openWordGroupEdit('" + g.id + "')", "deleteWordGroup('" + g.id + "')")
+          + '</div>';
+      }).join('');
+}
+function openWordGroupEdit(id){
+  var g = findGroup(id);
+  if(!g) return;
+  editingGroupId = id;
+  importMode = 'add';
+  editImportIndex = -1;
+  importEntries = g.words.map(function(w){ return { en: w.w, zh: w.m || '', p: w.p || '', e: w.e || '' }; });
+  var t = document.getElementById('wordImportTitle');
+  if(t) t.textContent = '编辑单词组';
+  showImportSummary();
+  stack = ['words', 'wordManage', 'addWordGroup'];
+  current = 'addWordGroup';
+  navAnim = 'push';
+  render();
+}
+function renderWordReviewPage(){
+  var g = findGroup(reviewGroupId);
+  var body = $('#reviewBody');
+  var done = $('#reviewDone');
+  var actions = $('#reviewActions');
+  if(!g){
+    body.hidden = true;
+    done.hidden = false;
+    actions.hidden = true;
+    $('#reviewDoneTitle').textContent = '没有找到单词组';
+    $('#reviewDoneSub').textContent = '';
+    return;
+  }
+  if(reviewFinished){
+    body.hidden = true;
+    done.hidden = false;
+    actions.hidden = true;
+    var next = groupDueDate(g);
+    $('#reviewDoneTitle').textContent = '本组复习完成';
+    $('#reviewDoneSub').textContent = next
+      ? '下次复习：' + fmtMDISO(next) + ' · 共 ' + g.words.length + ' 词'
+      : '本组全部复习节点已完成';
+    return;
+  }
+  body.hidden = false;
+  done.hidden = true;
+  actions.hidden = false;
+  var w = g.words[reviewIndex] || { w: '', p: '', m: '', e: '' };
+  $('#wordBig').textContent = w.w;
+  $('#wordPhonetic').textContent = w.p || '';
+  $('#wordMeaning').textContent = w.m || '（未填写释义）';
+  $('#wordExample').textContent = w.e ? '例：' + w.e : '';
+  $('#reviewGroupTitle').textContent = fmtMDISO(g.date) + ' · 第 ' + g.no + ' 组';
+  $('#reviewCounter').textContent = '第 ' + (reviewIndex + 1) + ' / ' + g.words.length + ' 词';
+  $('#reviewBar').style.width = Math.round((reviewIndex + 1) / g.words.length * 100) + '%';
+  var prevBtn = $('#prevWordBtn');
+  if(prevBtn) prevBtn.disabled = (reviewIndex === 0);
+  var card = $('#flashcard');
+  card.classList.remove('revealed');
+  card.classList.remove('word-in');
+  void card.offsetWidth;
+  card.classList.add('word-in');
+  reviewRevealed = false;
+}
+function toggleWordReveal(){
+  if(current !== 'wordReview' || reviewFinished) return;
+  reviewRevealed = !reviewRevealed;
+  $('#flashcard').classList.toggle('revealed', reviewRevealed);
+}
+function prevWord(){
+  if(reviewFinished) return;
+  if(reviewIndex > 0){
+    reviewIndex--;
+    renderWordReviewPage();
+  }
+}
+function nextWord(){
+  var g = findGroup(reviewGroupId);
+  if(!g || reviewFinished) return;
+  if(reviewIndex < g.words.length - 1){
+    reviewIndex++;
+    renderWordReviewPage();
+    return;
+  }
+  g.step += 1;
+  g.reviewedOn = todayISO();
+  g.resumeIndex = 0;
+  saveGroups();
+  renderWordHome();
+  reviewFinished = true;
+  renderWordReviewPage();
+}
+function saveWordPosition(){
+  var g = findGroup(reviewGroupId);
+  if(!g || reviewFinished) return;
+  g.resumeIndex = reviewIndex;
+  saveGroups();
+  renderWordHome();
+  var n = reviewIndex + 1;
+  back();
+  showSnack('已记在第 ' + n + ' 个词，下次从这里继续');
+}
+var importEntries = [];
+var importMode = 'add';
+var editImportIndex = -1;
+
+function openImportWizard(fromManage){
+  importEntries = [];
+  importMode = 'add';
+  editImportIndex = -1;
+  editingGroupId = null;
+  var title = document.getElementById('wordImportTitle');
+  if(title) title.textContent = '导入单词';
+  showImportStep();
+  if(fromManage){
+    stack = ['words', 'wordManage', 'addWordGroup'];
+    current = 'addWordGroup';
+    navAnim = 'push';
+    render();
+  }else{
+    go('addWordGroup');
+  }
+}
+function showImportStep(){
+  var summary = $('#importSummaryView');
+  var step = $('#importStepView');
+  if(!summary || !step) return;
+  summary.hidden = true;
+  step.hidden = false;
+  var isEdit = importMode === 'edit';
+  $('#importStepLabel').textContent = isEdit ? '修改第 ' + (editImportIndex + 1) + ' 个单词' : '第 ' + (importEntries.length + 1) + ' 个单词';
+  $('#importEnteredCount').textContent = '已录入 ' + importEntries.length + ' 个';
+  $('#importConfirmBtn').textContent = isEdit ? '保存修改' : '确定，下一个';
+  $('#importFinishBtn').style.display = isEdit ? 'none' : '';
+  $('#importCancelEditBtn').style.display = isEdit ? '' : 'none';
+  var enEl = $('#importEn');
+  var zhEl = $('#importZh');
+  if(isEdit){
+    enEl.value = importEntries[editImportIndex].en;
+    zhEl.value = importEntries[editImportIndex].zh;
+  }else{
+    enEl.value = '';
+    zhEl.value = '';
+  }
+  setTimeout(function(){ enEl.focus(); }, 60);
+}
+function showImportSummary(){
+  var summary = $('#importSummaryView');
+  var step = $('#importStepView');
+  if(!summary || !step) return;
+  step.hidden = true;
+  summary.hidden = false;
+  $('#importSummaryCount').textContent = '共 ' + importEntries.length + ' 个';
+  var editing = editingGroupId ? findGroup(editingGroupId) : null;
+  var titleEl = document.getElementById('importSummaryTitle');
+  var subEl = document.getElementById('importSummarySub');
+  var saveEl = document.getElementById('importSaveBtn');
+  if(editing){
+    if(titleEl) titleEl.textContent = '编辑第 ' + editing.no + ' 组';
+    if(subEl) subEl.textContent = '可以修改、删除或继续添加单词；保存后会更新这一组。';
+    if(saveEl) saveEl.textContent = '保存修改';
+  }else{
+    if(titleEl) titleEl.textContent = '请确认今天导入的单词';
+    if(subEl) subEl.textContent = '确认后会打包成一组，明天开始按组复习；有错可以点「修改」。';
+    if(saveEl) saveEl.textContent = '确认导入';
+  }
+  $('#importSummaryList').innerHTML = importEntries.map(function(item, i){
+    return '<div class="import-row">'
+      + '<div class="import-row-main"><div class="import-en">' + esc(item.en) + '</div><div class="import-zh">' + esc(item.zh) + '</div></div>'
+      + '<span class="link" style="margin-right:10px" onclick="editImportEntry(' + i + ')">修改</span>'
+      + '<span class="link danger-text" onclick="removeImportEntry(' + i + ')">删除</span>'
+      + '</div>';
+  }).join('');
+}
+function confirmImportStep(){
+  var en = $('#importEn').value.trim();
+  var zh = $('#importZh').value.trim();
+  if(!en){ showSnack('请先填写英文'); $('#importEn').focus(); return; }
+  if(!zh){ showSnack('再填写中文'); $('#importZh').focus(); return; }
+  if(importMode === 'edit'){
+    var old = importEntries[editImportIndex] || {};
+    importEntries[editImportIndex] = { en: en, zh: zh, p: old.p || '', e: old.e || '' };
+    showImportSummary();
+    return;
+  }
+  importEntries.push({ en: en, zh: zh, p: '', e: '' });
+  showImportStep();
+}
+function finishImport(){
+  var enEl = $('#importEn');
+  var zhEl = $('#importZh');
+  var en = enEl.value.trim();
+  var zh = zhEl.value.trim();
+  if(en || zh){
+    if(!en){ showSnack('请先填写英文'); enEl.focus(); return; }
+    if(!zh){ showSnack('再填写中文'); zhEl.focus(); return; }
+    importEntries.push({ en: en, zh: zh });
+    enEl.value = '';
+    zhEl.value = '';
+  }
+  if(!importEntries.length){ showSnack('先录入至少一个单词'); return; }
+  showImportSummary();
+}
+function editImportEntry(i){
+  importMode = 'edit';
+  editImportIndex = i;
+  showImportStep();
+}
+function cancelImportEdit(){
+  importMode = 'add';
+  editImportIndex = -1;
+  showImportSummary();
+}
+function removeImportEntry(i){
+  importEntries.splice(i, 1);
+  if(!importEntries.length){ importMode = 'add'; editImportIndex = -1; showImportStep(); return; }
+  showImportSummary();
+}
+function backToImportStep(){
+  importMode = 'add';
+  editImportIndex = -1;
+  showImportStep();
+}
+function confirmImportGroup(){
+  if(!importEntries.length){ showSnack('还没有可导入的单词'); return; }
+  var words = importEntries.map(function(item){ return { w: item.en, p: item.p || '', m: item.zh, e: item.e || '' }; });
+  if(editingGroupId){
+    var eg = findGroup(editingGroupId);
+    if(!eg){ showSnack('单词组不存在'); return; }
+    eg.words = words;
+    eg.resumeIndex = 0;
+    saveGroups();
+    renderWordHome();
+    renderWordManage();
+    renderNavBadges();
+    editingGroupId = null;
+    importEntries = [];
+    importMode = 'add';
+    editImportIndex = -1;
+    back();
+    showSnack('已保存修改');
+    return;
+  }
+  var maxNo = 0;
+  groups.forEach(function(g){ if(g.no > maxNo) maxNo = g.no; });
+  var g = { id: 'wg-' + Date.now().toString(36), date: todayISO(), no: maxNo + 1, step: 0, reviewedOn: null, words: words };
+  groups.unshift(g);
+  saveGroups();
+  renderWordHome();
+  importEntries = [];
+  importMode = 'add';
+  editImportIndex = -1;
+  showImportStep();
+  back();
+  showSnack('已打包成第 ' + g.no + ' 组，共 ' + words.length + ' 词，明天开始复习');
+}
+$('#flashcard').addEventListener('click', toggleWordReveal);
+
+/* ================= 术语库：计算机概念与简称 ================= */
+var TERM_KEY = 'yiquxian.terms.v1';
+var terms = loadTerms();
+var termQuery = '';
+var currentTermId = null;
+var editingTermId = null;
+
+function seedTerms(){
+  return [
+    { id: 'term-tcp', abbr: 'TCP', full: 'Transmission Control Protocol', cn: '传输控制协议',
+      desc: '面向连接、可靠传输的传输层协议。通过三次握手建立连接、四次挥手断开，常用于网页、邮件等需要可靠传输的场景。' },
+    { id: 'term-api', abbr: 'API', full: 'Application Programming Interface', cn: '应用程序编程接口',
+      desc: '软件之间约定好的调用方式。前端调用后端、使用第三方服务、调用系统能力时都会接触 API。' },
+    { id: 'term-acid', abbr: 'ACID', full: 'Atomicity, Consistency, Isolation, Durability', cn: '事务的四大特性',
+      desc: '原子性、一致性、隔离性、持久性，是数据库事务正确执行的四个基本要素。' }
+  ];
+}
+function loadTerms(){
+  try{
+    var raw = localStorage.getItem(TERM_KEY);
+    if(raw !== null){
+      var arr = JSON.parse(raw);
+      if(Array.isArray(arr)) return arr;
+    }
+  }catch(err){ console.warn(err); }
+  var seed = seedTerms();
+  try{ localStorage.setItem(TERM_KEY, JSON.stringify(seed)); }catch(err){ console.warn(err); }
+  return seed;
+}
+function saveTerms(){
+  try{ localStorage.setItem(TERM_KEY, JSON.stringify(terms)); }catch(err){ console.warn(err); }
+}
+function findTerm(id){
+  for(var i = 0; i < terms.length; i++){ if(terms[i].id === id) return terms[i]; }
+  return null;
+}
+function applyTermSearch(){
+  var el = document.getElementById('termSearch');
+  termQuery = el ? el.value.trim() : termQuery;
+  renderTerms();
+}
+function clearTermSearch(){
+  termQuery = '';
+  var el = document.getElementById('termSearch');
+  if(el) el.value = '';
+  renderTerms();
+}
+function filteredTerms(){
+  var q = termQuery.toLowerCase();
+  return terms.filter(function(t){
+    if(!q) return true;
+    return (t.abbr + ' ' + (t.full || '') + ' ' + t.cn + ' ' + (t.desc || '')).toLowerCase().indexOf(q) !== -1;
+  }).sort(function(a, b){ return a.abbr.localeCompare(b.abbr); });
+}
+function termCardHTML(t){
+  return '<div class="term-card" data-term="' + t.id + '">'
+    + '<div class="term-abbr">' + esc(t.abbr) + '</div>'
+    + '<div class="term-main">'
+    + '<div class="term-title-row"><span class="term-name">' + esc(t.abbr) + '</span></div>'
+    + (t.full ? '<div class="term-full">' + esc(t.full) + '</div>' : '')
+    + '<div class="term-cn">' + esc(t.cn) + '</div>'
+    + '</div>'
+    + '<span class="chev">›</span>'
+    + '</div>';
+}
+function renderTerms(){
+  var list = document.getElementById('termList');
+  if(!list) return;
+  var search = document.getElementById('termSearch');
+  if(search) search.value = termQuery;
+  var items = filteredTerms();
+  var title = document.getElementById('termCountTitle');
+  if(title) title.textContent = termQuery ? '搜索结果（' + items.length + '）' : '全部术语（' + items.length + '）';
+  if(!items.length){
+    list.innerHTML = '<div class="empty-state" style="padding:28px 22px"><div class="empty-mark">' + (termQuery ? '搜' : '术') + '</div>'
+      + '<p>' + (termQuery ? '没有找到匹配的术语<br>换个关键词试试' : '还没有术语<br>记录第一个计算机概念或简称') + '</p>'
+      + (termQuery ? '<button class="btn" onclick="clearTermSearch()">清除筛选</button>' : '<button class="btn filled" onclick="openTermForm()">添加术语</button>')
+      + '</div>';
+    return;
+  }
+  list.innerHTML = items.map(termCardHTML).join('');
+}
+function openTerm(id){
+  var t = findTerm(id);
+  if(!t) return;
+  currentTermId = id;
+  fillTermDetail(id);
+  stack = ['terms', 'termDetail'];
+  current = 'termDetail';
+  navAnim = 'push';
+  render();
+}
+function fillTermDetail(id){
+  var t = findTerm(id);
+  var hero = document.getElementById('termDetailHero');
+  var desc = document.getElementById('termDetailDesc');
+  if(!hero || !desc) return;
+  if(!t){
+    hero.innerHTML = '<div class="info-card">没有找到这个术语。</div>';
+    desc.innerHTML = '';
+    return;
+  }
+  hero.innerHTML = '<div class="term-detail-hero">'
+    + '<div class="term-big">' + esc(t.abbr) + '</div>'
+    + (t.full ? '<div class="term-full">' + esc(t.full) + '</div>' : '')
+    + '<div class="term-cn">' + esc(t.cn) + '</div>'
+    + '</div>';
+  desc.innerHTML = '<div class="item-title">含义 / 说明</div><div class="term-desc">' + esc(t.desc || '暂无说明，可在管理页补充。') + '</div>';
+}
+function openTermManage(){
+  stack = ['terms', 'termManage'];
+  current = 'termManage';
+  navAnim = 'push';
+  render();
+}
+function renderTermManage(){
+  var list = document.getElementById('termManageList');
+  if(!list) return;
+  var sorted = terms.slice().sort(function(a, b){ return a.abbr.localeCompare(b.abbr); });
+  var hero = '<div class="manage-hero">'
+    + '<div class="row-between"><span class="mode-chip">管理模式</span>'
+    + '<button class="btn small filled" onclick="openTermForm(null, true)">添加术语</button></div>'
+    + '<div class="manage-hero-title">术语库</div>'
+    + '<div class="manage-hero-meta">共 ' + terms.length + ' 个术语 · 编辑或删除只在这里进行</div>'
+    + '</div>';
+  if(!terms.length){
+    list.innerHTML = hero
+      + '<div class="empty-state" style="padding:28px 22px"><div class="empty-mark">术</div><p>还没有术语<br>添加第一个计算机概念或简称</p><button class="btn filled" onclick="openTermForm(null, true)">添加术语</button></div>';
+    return;
+  }
+  list.innerHTML = hero
+    + '<div class="section-head"><span class="section-title">全部术语（' + terms.length + '）</span></div>'
+    + sorted.map(function(t){
+        var meta = (t.full ? esc(t.full) + ' · ' : '') + esc(t.cn);
+        return '<div class="manage-item">'
+          + '<div class="term-abbr">' + esc(t.abbr) + '</div>'
+          + '<div class="manage-info">'
+          + '<div class="manage-title-row"><span class="manage-title">' + esc(t.abbr) + '</span></div>'
+          + '<div class="manage-meta">' + meta + '</div>'
+          + '</div>'
+          + manageActionButtons("openTermForm('" + t.id + "', true)", "deleteTerm('" + t.id + "')")
+          + '</div>';
+      }).join('');
+}
+function openTermForm(id, fromManage){
+  var t = id ? findTerm(id) : null;
+  editingTermId = t ? t.id : null;
+  var title = document.getElementById('termFormTitle');
+  if(title) title.textContent = t ? '编辑术语' : '添加术语';
+  var save = document.getElementById('termSaveBtn');
+  if(save) save.textContent = t ? '保存修改' : '保存';
+  var abbrEl = document.getElementById('termAbbr');
+  var fullEl = document.getElementById('termFull');
+  var cnEl = document.getElementById('termCn');
+  var descEl = document.getElementById('termDesc');
+  abbrEl.value = t ? t.abbr : '';
+  fullEl.value = t ? (t.full || '') : '';
+  cnEl.value = t ? t.cn : '';
+  descEl.value = t ? (t.desc || '') : '';
+  if(t || fromManage){
+    stack = ['terms', 'termManage', 'termForm'];
+    current = 'termForm';
+    navAnim = 'push';
+    render();
+  }else{
+    go('termForm');
+  }
+}
+function saveTermForm(){
+  var abbr = document.getElementById('termAbbr').value.trim();
+  var full = document.getElementById('termFull').value.trim();
+  var cn = document.getElementById('termCn').value.trim();
+  var desc = document.getElementById('termDesc').value.trim();
+  if(!abbr){ showSnack('请填写简称 / 术语'); document.getElementById('termAbbr').focus(); return; }
+  if(!cn){ showSnack('请填写中文含义'); document.getElementById('termCn').focus(); return; }
+  if(editingTermId){
+    var t = findTerm(editingTermId);
+    if(!t){ showSnack('术语不存在'); return; }
+    t.abbr = abbr;
+    t.full = full;
+    t.cn = cn;
+    t.desc = desc;
+  }else{
+    terms.push({ id: 'term-' + Date.now().toString(36), abbr: abbr, full: full, cn: cn, desc: desc });
+  }
+  saveTerms();
+  renderTerms();
+  renderTermManage();
+  editingTermId = null;
+  back();
+  showSnack('术语已保存');
+}
+function deleteTerm(id){
+  var t = findTerm(id);
+  if(!t) return;
+  if(!confirm('删除术语「' + t.abbr + '」？删除后不可恢复。')) return;
+  terms = terms.filter(function(x){ return x.id !== id; });
+  if(currentTermId === id) currentTermId = null;
+  if(editingTermId === id) editingTermId = null;
+  saveTerms();
+  renderTerms();
+  renderTermManage();
+  showSnack('已删除该术语');
+}
+
+/* ================= 知识点：持久化数据 ================= */
+var KNOW_KEY = 'yiquxian.knowledge.v1';
+var KNOW_OFFSETS = [1, 2, 4, 7, 15, 30];
+var subjects = loadKnowledge();
+var currentSubjectId = null;
+var currentPointId = null;
+var editingSubjectId = null;
+var editingPointId = null;
+var editingPointSubjectId = null;
+var subjectFormDate = '';
+var pickedDate = '';
+var NOTIFY_KEY = 'yiquxian.notify.v1';
+var notifyEnabled = (function(){ try{ return localStorage.getItem(NOTIFY_KEY) === '1'; }catch(err){ return false; } })();
+
+function fmtTodayFull(){
+  var d = new Date();
+  var wd = '日一二三四五六'[d.getDay()];
+  return (d.getMonth() + 1) + '月' + d.getDate() + '日 周' + wd;
+}
+function fmtDateFull(iso){
+  var d = fromISO(iso);
+  return d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日';
+}
+function subjectChipClass(s){
+  if(s.id === 'math') return 'chip tertiary';
+  if(s.id === 'english') return 'chip primary';
+  return 'chip';
+}
+function seedKnowledge(){
+  return [
+    {
+      id: 'data', name: '数据结构', examISO: '2026-12-16',
+      points: [
+        { id: 'hash', title: '哈希表冲突处理', note: '开放定址法与链地址法的区别；装填因子对查找性能的影响。', anchorISO: addDaysISO(todayISO(), -1), step: 0, postponedTo: null, doneCount: 0, forgotCount: 0, lastReviewed: null },
+        { id: 'sort', title: '常见排序算法的复杂度', note: '快排平均 O(n log n)，最坏 O(n²)；归并排序要能手写。', anchorISO: addDaysISO(todayISO(), -4), step: 2, postponedTo: null, doneCount: 2, forgotCount: 0, lastReviewed: null },
+        { id: 'tree', title: '二叉树的前中后序遍历', note: '递归与迭代写法都要会，注意遍历顺序。', anchorISO: addDaysISO(todayISO(), -20), step: 7, postponedTo: null, doneCount: 7, forgotCount: 0, lastReviewed: null }
+      ]
+    },
+    {
+      id: 'math', name: '高等数学', examISO: '2026-12-30',
+      points: [
+        { id: 'taylor', title: '泰勒展开', note: '常用函数的展开式要背：e^x、sin x、ln(1+x)。', anchorISO: addDaysISO(todayISO(), -3), step: 1, postponedTo: null, doneCount: 1, forgotCount: 0, lastReviewed: null },
+        { id: 'fourier', title: '傅里叶变换的基本性质', note: '线性、时移、频移；与拉普拉斯变换的区别。', anchorISO: addDaysISO(todayISO(), -4), step: 2, postponedTo: null, doneCount: 2, forgotCount: 0, lastReviewed: null },
+        { id: 'double', title: '二重积分的极坐标变换', note: '注意雅可比行列式 r；积分限的确定。', anchorISO: addDaysISO(todayISO(), -4), step: 1, postponedTo: null, doneCount: 1, forgotCount: 0, lastReviewed: null }
+      ]
+    },
+    {
+      id: 'english', name: '大学英语', examISO: '2026-12-04',
+      points: [
+        { id: 'inversion', title: '倒装句', note: '否定词提前引起部分倒装；only + 状语置于句首。', anchorISO: addDaysISO(todayISO(), -2), step: 1, postponedTo: null, doneCount: 1, forgotCount: 0, lastReviewed: null },
+        { id: 'subjunctive', title: '虚拟语气', note: '与现在 / 过去 / 将来事实相反的三种结构。', anchorISO: todayISO(), step: 0, postponedTo: null, doneCount: 0, forgotCount: 0, lastReviewed: null }
+      ]
+    },
+    {
+      id: 'history', name: '中国近现代史纲要', examISO: '2026-11-26',
+      points: [
+        { id: 'revolution', title: '辛亥革命', note: '时间、纲领、历史意义。', anchorISO: addDaysISO(todayISO(), -40), step: 7, postponedTo: null, doneCount: 7, forgotCount: 0, lastReviewed: null }
+      ]
+    }
+  ];
+}
+function loadKnowledge(){
+  try{
+    var raw = localStorage.getItem(KNOW_KEY);
+    if(raw !== null){
+      var arr = JSON.parse(raw);
+      if(Array.isArray(arr) && arr.length) return arr;
+    }
+  }catch(err){ console.warn(err); }
+  var seed = seedKnowledge();
+  try{ localStorage.setItem(KNOW_KEY, JSON.stringify(seed)); }catch(err){ console.warn(err); }
+  return seed;
+}
+function saveKnowledge(){ localStorage.setItem(KNOW_KEY, JSON.stringify(subjects)); }
+
+function findSubject(id){
+  for(var i = 0; i < subjects.length; i++){ if(subjects[i].id === id) return subjects[i]; }
+  return null;
+}
+function findPoint(s, id){
+  if(!s) return null;
+  for(var i = 0; i < s.points.length; i++){ if(s.points[i].id === id) return s.points[i]; }
+  return null;
+}
+function getActiveSubjects(){
+  var t = todayISO();
+  return subjects.filter(function(s){ return diffISO(t, s.examISO) >= 0; })
+    .sort(function(a, b){ return a.examISO < b.examISO ? -1 : a.examISO > b.examISO ? 1 : 0; });
+}
+function getArchivedSubjects(){
+  var t = todayISO();
+  return subjects.filter(function(s){ return diffISO(t, s.examISO) < 0; })
+    .sort(function(a, b){ return a.examISO > b.examISO ? -1 : a.examISO < b.examISO ? 1 : 0; });
+}
+
+function planForPoint(s, p){
+  var total = diffISO(p.anchorISO, s.examISO);
+  var offsets = KNOW_OFFSETS.filter(function(d){ return d < total; });
+  var nodes = offsets.map(function(d, i){
+    return { date: addDaysISO(p.anchorISO, d), name: '第 ' + (i + 1) + ' 次 · +' + d + '天' };
+  });
+  var preRaw = addDaysISO(s.examISO, -1);
+  var preDate = preRaw < p.anchorISO ? p.anchorISO : preRaw;
+  if(nodes.length && nodes[nodes.length - 1].date === preDate){
+    nodes[nodes.length - 1].name = '考前总复习';
+    nodes[nodes.length - 1].pre = true;
+  }else{
+    nodes.push({ date: preDate, name: '考前总复习', pre: true });
+  }
+  var rawNext = p.step < nodes.length ? nodes[p.step] : null;
+  var done = !rawNext;
+  var next = rawNext ? { date: rawNext.date, name: rawNext.name } : null;
+  if(next && p.postponedTo && p.postponedTo > next.date) next.date = p.postponedTo;
+  if(next){
+    var cap = addDaysISO(s.examISO, -1);
+    if(next.date > cap) next.date = cap < p.anchorISO ? p.anchorISO : cap;
+  }
+  return { nodes: nodes, next: next, done: done };
+}
+function pointBadgeHTML(plan){
+  if(plan.done) return '<span class="badge done">已掌握</span>';
+  var d = diffISO(todayISO(), plan.next.date);
+  if(d < 0) return '<span class="badge overdue">逾期 ' + (-d) + ' 天</span>';
+  if(d === 0) return '<span class="badge today">今天</span>';
+  if(d === 1) return '<span class="badge future">明天</span>';
+  return '<span class="badge future">' + fmtMDISO(plan.next.date) + '</span>';
+}
+function collectDuePoints(){
+  var t = todayISO();
+  var out = [];
+  getActiveSubjects().forEach(function(s){
+    s.points.forEach(function(p){
+      var plan = planForPoint(s, p);
+      if(plan.next && plan.next.date <= t) out.push({ s: s, p: p, plan: plan });
+    });
+  });
+  out.sort(function(a, b){ return a.plan.next.date.localeCompare(b.plan.next.date); });
+  return out;
+}
+function countMastered(s){
+  return s.points.filter(function(p){ return planForPoint(s, p).done; }).length;
+}
+
+function todayCardHTML(item){
+  var s = item.s, p = item.p, plan = item.plan;
+  var d = diffISO(todayISO(), plan.next.date);
+  var badgeCls = d < 0 ? 'overdue' : 'today';
+  var badgeTxt = d < 0 ? '逾期 ' + (-d) + ' 天' : '今天';
+  var examLeft = diffISO(todayISO(), s.examISO);
+  return '<article class="card review-card ' + (d < 0 ? 'overdue' : '') + '" data-point-subject="' + s.id + '" data-point="' + p.id + '">'
+    + '<div class="row-between"><div class="item-title">' + esc(p.title) + '</div><span class="badge ' + badgeCls + '">' + badgeTxt + '</span></div>'
+    + '<div class="card-meta"><span class="' + subjectChipClass(s) + '">' + esc(s.name) + '</span><span>第 ' + (p.step + 1) + ' 次复习</span><span>距考试 ' + examLeft + ' 天</span></div>'
+    + '<div class="card-actions">'
+    + '<button class="btn" onclick="event.stopPropagation(); reviewKnowledge(\'' + s.id + '\',\'' + p.id + '\',false)">未复习</button>'
+    + '<button class="btn filled" onclick="event.stopPropagation(); reviewKnowledge(\'' + s.id + '\',\'' + p.id + '\',true)">已复习</button>'
+    + '</div></article>';
+}
+function renderTodayKnowledge(){
+  var dateEl = document.getElementById('todayDate');
+  if(dateEl) dateEl.textContent = fmtTodayFull();
+  var due = collectDuePoints();
+  var t = todayISO();
+  var overdue = due.filter(function(x){ return x.plan.next.date < t; }).length;
+  var active = getActiveSubjects();
+  var archived = getArchivedSubjects();
+  var stats = document.getElementById('todayStats');
+  if(stats){
+    stats.innerHTML = ''
+      + '<div class="stat-card stat-primary"><span>待复习</span><b>' + due.length + '</b><small>含逾期 ' + overdue + '</small></div>'
+      + '<div class="stat-card stat-tertiary"><span>已逾期</span><b>' + overdue + '</b><small>尽快补上</small></div>'
+      + '<div class="stat-card stat-success"><span>进行中科目</span><b>' + active.length + '</b><small>' + archived.length + ' 科已归档</small></div>';
+  }
+  renderTodayWordBanner();
+  var title = document.getElementById('todaySectionTitle');
+  if(title) title.textContent = '待复习（' + due.length + '）';
+  var list = document.getElementById('todayList');
+  if(!list) return;
+  if(!due.length){
+    list.innerHTML = '<div class="empty-state" style="padding:28px 22px"><div class="empty-mark">✓</div><p>今天的复习已全部完成<br>新知识点会自动排进计划</p><button class="btn filled" onclick="go(\'subjects\')">去添加知识点</button></div>';
+    return;
+  }
+  list.innerHTML = due.map(todayCardHTML).join('');
+}
+
+function renderTodayWordBanner(){
+  var el = document.getElementById('todayWordBanner');
+  if(!el) return;
+  var due = dueGroupList();
+  if(!due.length){ el.innerHTML = ''; return; }
+  var words = 0;
+  due.forEach(function(x){ words += x.g.words.length; });
+  el.innerHTML = '<div class="card today-word-banner" onclick="openGroupFromToday(\'' + due[0].g.id + '\')">'
+    + '<div><div class="item-title">六级单词 · ' + due.length + ' 组待复习</div>'
+    + '<div class="item-sub">共 ' + words + ' 词 · 点一下直接开始</div></div>'
+    + '<span class="btn small filled">去复习</span>'
+    + '</div>';
+}
+function setNavBadge(id, n){
+  var el = document.getElementById(id);
+  if(!el) return;
+  if(n > 0){ el.hidden = false; el.textContent = n > 99 ? '99+' : String(n); }
+  else{ el.hidden = true; }
+}
+function renderNavBadges(){
+  setNavBadge('badgeToday', collectDuePoints().length);
+  setNavBadge('badgeWords', dueGroupList().length);
+}
+
+function subjectPointCardHTML(s, p){
+  var plan = planForPoint(s, p);
+  var dots = plan.nodes.map(function(n, i){
+    var cls = 'future';
+    if(plan.done || i < p.step) cls = 'done';
+    else if(i === p.step) cls = 'current';
+    return '<span class="node ' + cls + '"></span>';
+  }).join('');
+  var sub = plan.done
+    ? '所有复习节点已完成'
+    : '第 ' + (p.step + 1) + ' 次 · 下次 ' + fmtMDISO(plan.next.date);
+  return '<div class="card" data-point-subject="' + s.id + '" data-point="' + p.id + '">'
+    + '<div class="row-between"><div class="item-title">' + esc(p.title) + '</div>' + pointBadgeHTML(plan) + '</div>'
+    + '<div class="item-sub">' + sub + '</div>'
+    + '<div class="row-between"><div class="nodes">' + dots + '</div><span class="chev">›</span></div>'
+    + '</div>';
+}
+function renderSubjectDetail(){
+  var s = findSubject(currentSubjectId) || getActiveSubjects()[0] || subjects[0];
+  if(!s) return;
+  currentSubjectId = s.id;
+  var title = document.getElementById('subjectDetailTitle');
+  if(title) title.textContent = s.name;
+  var body = document.getElementById('subjectDetailBody');
+  if(!body) return;
+  var total = s.points.length;
+  var mastered = countMastered(s);
+  var pct = total ? Math.round(mastered / total * 100) : 0;
+  var days = diffISO(todayISO(), s.examISO);
+  var rows = s.points.length
+    ? s.points.map(function(p){ return subjectPointCardHTML(s, p); }).join('')
+    : '<div class="info-card">还没有知识点，点右上角「管理」添加。</div>';
+  body.innerHTML = ''
+    + '<p class="anno">AppBar(返回/管理) › Card(考试信息) › SectionHeader › ListView(知识点)</p>'
+    + '<div class="card">'
+    + '<div class="row-between"><div class="item-title">考试 ' + fmtMDISO(s.examISO) + '</div>'
+    + (days < 0 ? '<span class="badge future">已考完</span>' : '<span class="badge ' + (days <= 7 ? 'overdue' : 'today') + '">还有 ' + days + ' 天</span>')
+    + '</div>'
+    + '<div class="item-sub">复习截止到 ' + fmtMDISO(addDaysISO(s.examISO, -1)) + ' · 考前总复习</div>'
+    + '<div class="progress-row"><div class="linear"><span style="width:' + pct + '%"></span></div><span class="progress-text">' + pct + '%</span></div>'
+    + '<div class="row-between card-foot"><span>已掌握 ' + mastered + ' / ' + total + '</span></div>'
+    + '</div>'
+    + '<div class="section-head"><span class="section-title">知识点（' + total + '）</span></div>'
+    + rows;
+}
+function renderSubjectManage(){
+  var s = findSubject(currentSubjectId) || getActiveSubjects()[0] || subjects[0];
+  if(!s) return;
+  currentSubjectId = s.id;
+  var body = document.getElementById('subjectManageBody');
+  if(!body) return;
+  var total = s.points.length;
+  var mastered = countMastered(s);
+  var days = diffISO(todayISO(), s.examISO);
+  var rows = s.points.length
+    ? s.points.map(function(p, i){ return managePointCardHTML(s, p, i); }).join('')
+    : '<div class="empty-state" style="padding:28px 22px"><div class="empty-mark">点</div><p>还没有知识点<br>点上方「+ 添加」创建</p></div>';
+  body.innerHTML = ''
+    + '<div class="manage-hero">'
+    + '<div class="row-between"><span class="mode-chip">科目管理</span>'
+    + (days < 0 ? '<span class="badge future">已考完</span>' : '<span class="badge ' + (days <= 7 ? 'overdue' : 'today') + '">还有 ' + days + ' 天</span>')
+    + '</div>'
+    + '<div class="manage-hero-title">' + esc(s.name) + '</div>'
+    + '<div class="manage-hero-meta">考试 ' + fmtMDISO(s.examISO) + ' · ' + total + ' 个知识点 · 已掌握 ' + mastered + ' / ' + total + '</div>'
+    + '<div class="manage-hero-actions">'
+    + '<button class="btn small tonal" onclick="openSubjectForm(true)">编辑科目</button>'
+    + '<button class="btn small text danger-text" onclick="deleteSubject(\'' + s.id + '\')">删除科目</button>'
+    + '</div></div>'
+    + '<div class="section-head"><span class="section-title">知识点（' + total + '）</span><span class="link" onclick="openPointForm(\'' + s.id + '\')">+ 添加</span></div>'
+    + rows;
+}
+function managePointCardHTML(s, p, i){
+  var plan = planForPoint(s, p);
+  var sub = plan.done ? '所有复习节点已完成' : '第 ' + (p.step + 1) + ' 次 · 下次 ' + fmtMDISO(plan.next.date);
+  return '<div class="manage-item">'
+    + '<div class="manage-leading' + (plan.done ? ' done' : '') + '">'
+    + (plan.done
+        ? '<svg viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>'
+        : '<b>' + (i + 1) + '</b>')
+    + '</div>'
+    + '<div class="manage-info">'
+    + '<div class="manage-title-row"><span class="manage-title">' + esc(p.title) + '</span>' + pointBadgeHTML(plan) + '</div>'
+    + '<div class="manage-meta">' + sub + '</div>'
+    + '</div>'
+    + manageActionButtons("openPointForm('" + s.id + "','" + p.id + "')", "deletePoint('" + s.id + "','" + p.id + "')")
+    + '</div>';
+}
+function openSubjectManage(){
+  stack = ['today', 'subjects', 'subjectDetail', 'subjectManage'];
+  current = 'subjectManage';
+  navAnim = 'push';
+  render();
+}
+function deleteSubject(id){
+  var s = findSubject(id);
+  if(!s) return;
+  if(!confirm('删除科目「' + s.name + '」及其中 ' + s.points.length + ' 个知识点？删除后不可恢复。')) return;
+  subjects = subjects.filter(function(x){ return x.id !== id; });
+  if(currentSubjectId === id) currentSubjectId = null;
+  currentPointId = null;
+  saveKnowledge();
+  renderKnowledgeAll();
+  go('subjects');
+  showSnack('已删除科目');
+}
+function renderPointDetail(){
+  var s = findSubject(currentSubjectId) || getActiveSubjects()[0] || subjects[0];
+  if(!s) return;
+  currentSubjectId = s.id;
+  var p = findPoint(s, currentPointId) || s.points[0];
+  var body = document.getElementById('pointDetailBody');
+  if(!body) return;
+  if(!p){
+    body.innerHTML = '<div class="info-card">这个科目还没有知识点。</div>';
+    return;
+  }
+  currentPointId = p.id;
+  var plan = planForPoint(s, p);
+  var dots = plan.nodes.map(function(n, i){
+    var cls = 'future';
+    if(plan.done || i < p.step) cls = 'done';
+    else if(i === p.step) cls = 'current';
+    return '<span class="node ' + cls + '"></span>';
+  }).join('');
+  var rows = plan.nodes.map(function(n, i){
+    var cls = 'future', state = '未开始';
+    if(plan.done || i < p.step){ cls = 'done'; state = '已完成'; }
+    else if(i === p.step){
+      cls = 'current';
+      var dd = diffISO(todayISO(), n.date);
+      state = dd < 0 ? '已逾期' : (dd === 0 ? '今天' : '待复习');
+    }
+    return '<div class="node-row"><span class="node ' + cls + '"></span><span class="node-date">' + fmtMDISO(n.date) + '</span><span class="node-label">' + n.name + '</span><span class="node-state">' + state + '</span></div>';
+  }).join('');
+  var meta = plan.done
+    ? '全部节点已完成 · 距考试 ' + diffISO(todayISO(), s.examISO) + ' 天'
+    : '第 ' + (p.step + 1) + ' 个节点 / 共 ' + plan.nodes.length + ' 个 · 距考试 ' + diffISO(todayISO(), s.examISO) + ' 天';
+  var nextText = plan.done
+    ? '所有复习节点已完成'
+    : '下次复习：' + fmtMDISO(plan.next.date) + ' · ' + plan.next.name + (diffISO(todayISO(), plan.next.date) < 0 ? '（已逾期）' : '');
+  body.innerHTML = ''
+    + '<p class="anno">ListView › Card(信息/进度/备注/节点) + BottomAppBar(H80)</p>'
+    + '<div class="card"><div class="row-between"><div class="item-title big">' + esc(p.title) + '</div><span class="' + subjectChipClass(s) + '">' + esc(s.name) + '</span></div><div class="item-sub">' + meta + '</div></div>'
+    + '<div class="card"><div class="item-title">复习进度</div><div class="nodes big-nodes">' + dots + '</div><div class="item-sub">' + nextText + '</div></div>'
+    + '<div class="card"><div class="item-title">备注</div><div class="item-sub">' + esc(p.note || '暂无备注') + '</div></div>'
+    + '<div class="card"><div class="item-title" style="margin-bottom:6px">复习节点</div>' + rows + '</div>';
+}
+function renderSubjectList(){
+  var list = document.getElementById('subjectList');
+  var archiveEntry = document.getElementById('subjectArchiveEntry');
+  if(!list) return;
+  var active = getActiveSubjects();
+  var archived = getArchivedSubjects();
+  if(!active.length){
+    list.innerHTML = '<div class="empty-state" style="padding:28px 22px"><div class="empty-mark">科</div><p>还没有进行中的科目<br>添加科目并设置考试日期</p><button class="btn filled" onclick="openSubjectForm(false)">添加科目</button></div>';
+  }else{
+    list.innerHTML = active.map(function(s){
+      var total = s.points.length;
+      var mastered = countMastered(s);
+      var pct = total ? Math.round(mastered / total * 100) : 0;
+      var days = diffISO(todayISO(), s.examISO);
+      return '<div class="card subject-card" data-subject="' + s.id + '">'
+        + '<div class="row-between"><div class="item-title">' + esc(s.name) + '</div><span class="badge ' + (days <= 7 ? 'overdue' : 'today') + '">还有 ' + days + ' 天</span></div>'
+        + '<div class="item-sub">考试 ' + fmtMDISO(s.examISO) + ' · ' + total + ' 个知识点 · 已掌握 ' + mastered + '</div>'
+        + '<div class="progress-row"><div class="linear"><span style="width:' + pct + '%"></span></div><span class="progress-text">' + pct + '%</span></div>'
+        + '<div class="row-between card-foot"><span>进度 ' + mastered + ' / ' + total + '</span><span class="chev">›</span></div>'
+        + '</div>';
+    }).join('');
+  }
+  if(archiveEntry){
+    archiveEntry.innerHTML = '<div class="card" onclick="openArchiveFromSubjects()">'
+      + '<div class="row-between"><div><div class="item-title">已归档科目</div><div class="item-sub">' + archived.length + ' 个科目 · 考完自动停止提醒</div></div><span class="chev">›</span></div>'
+      + '</div>';
+  }
+}
+function renderArchive(){
+  var list = document.getElementById('archiveList');
+  if(!list) return;
+  var archived = getArchivedSubjects();
+  if(!archived.length){
+    list.innerHTML = '<div class="info-card">目前没有已归档的科目。</div>';
+    return;
+  }
+  list.innerHTML = archived.map(function(s){
+    var days = -diffISO(todayISO(), s.examISO);
+    return '<div class="card">'
+      + '<div class="row-between"><div class="item-title">' + esc(s.name) + '</div><span class="badge future">已考完 ' + days + ' 天</span></div>'
+      + '<div class="item-sub">' + s.points.length + ' 个知识点 · 复习提醒已停止</div>'
+      + '</div>';
+  }).join('');
+}
+function renderProfileStats(){
+  var dueEl = document.getElementById('profileDue');
+  if(!dueEl) return;
+  var dueCount = collectDuePoints().length;
+  var mastered = 0;
+  getActiveSubjects().forEach(function(s){ mastered += countMastered(s); });
+  var archived = getArchivedSubjects();
+  dueEl.textContent = dueCount;
+  document.getElementById('profileMastered').textContent = mastered;
+  document.getElementById('profileArchived').textContent = archived.length;
+  var sub = document.getElementById('profileArchiveSub');
+  if(sub) sub.textContent = archived.length + ' 个科目';
+  renderNotifySwitch();
+}
+function renderNotifySwitch(){
+  var el = document.getElementById('notifySwitch');
+  if(el) el.classList.toggle('on', notifyEnabled);
+}
+function saveNotifyPref(on){
+  try{ localStorage.setItem(NOTIFY_KEY, on ? '1' : '0'); }catch(err){ console.warn(err); }
+}
+function toggleNotify(){
+  if(notifyEnabled){
+    notifyEnabled = false;
+    saveNotifyPref(false);
+    renderNotifySwitch();
+    showSnack('已关闭桌面提醒');
+    return;
+  }
+  if(!('Notification' in window)){
+    showSnack('当前浏览器不支持桌面通知');
+    return;
+  }
+  if(Notification.permission === 'granted'){
+    notifyEnabled = true;
+    saveNotifyPref(true);
+    renderNotifySwitch();
+    maybeNotifyDue();
+    showSnack('桌面提醒已开启');
+    return;
+  }
+  if(Notification.permission === 'denied'){
+    showSnack('通知权限被阻止，请在浏览器设置中允许');
+    return;
+  }
+  Notification.requestPermission().then(function(res){
+    if(res === 'granted'){
+      notifyEnabled = true;
+      saveNotifyPref(true);
+      renderNotifySwitch();
+      maybeNotifyDue();
+      showSnack('桌面提醒已开启');
+    }else{
+      showSnack('未获得通知权限');
+    }
+  });
+}
+function maybeNotifyDue(){
+  if(!notifyEnabled || !('Notification' in window) || Notification.permission !== 'granted') return;
+  var t = todayISO();
+  try{ if(localStorage.getItem('yiquxian.lastNotify') === t) return; }catch(err){ console.warn(err); }
+  var k = collectDuePoints().length;
+  var w = dueGroupList().length;
+  if(k + w <= 0) return;
+  try{
+    new Notification('忆曲线 · 今天该复习了', { body: '知识点 ' + k + ' 个 · 单词组 ' + w + ' 组待复习', tag: 'yiquxian-due' });
+    localStorage.setItem('yiquxian.lastNotify', t);
+  }catch(err){ console.warn(err); }
+}
+function renderKnowledgeAll(){
+  renderTodayKnowledge();
+  renderSubjectList();
+  if(currentSubjectId) renderSubjectDetail();
+  if(currentSubjectId) renderSubjectManage();
+  if(currentSubjectId && currentPointId) renderPointDetail();
+  renderArchive();
+  renderProfileStats();
+  renderNavBadges();
+}
+
+function reviewKnowledge(subjectId, pointId, reviewed){
+  var s = findSubject(subjectId);
+  var p = s ? findPoint(s, pointId) : null;
+  if(!s || !p) return;
+  var plan = planForPoint(s, p);
+  if(plan.done){ showSnack('这个知识点已经全部复习完成'); return; }
+  var t = todayISO();
+  if(reviewed){
+    p.step += 1;
+    p.doneCount = (p.doneCount || 0) + 1;
+    p.postponedTo = null;
+    var nextPlan = planForPoint(s, p);
+    var cap = addDaysISO(s.examISO, -1);
+    if(nextPlan.next && nextPlan.next.date <= t){
+      var tomorrow = addDaysISO(t, 1);
+      p.postponedTo = tomorrow <= cap ? tomorrow : (cap > t ? cap : t);
+    }
+  }else{
+    p.forgotCount = (p.forgotCount || 0) + 1;
+    var cap2 = addDaysISO(s.examISO, -1);
+    var tomorrow2 = addDaysISO(t, 1);
+    p.postponedTo = tomorrow2 <= cap2 ? tomorrow2 : (cap2 > t ? cap2 : t);
+  }
+  p.lastReviewed = t;
+  saveKnowledge();
+  renderKnowledgeAll();
+  showSnack(reviewed ? '已复习，安排到下一个复习节点' : '未复习，已顺延到明天');
+}
+function reviewCurrentPoint(reviewed){
+  if(currentSubjectId && currentPointId) reviewKnowledge(currentSubjectId, currentPointId, reviewed);
+}
+function openSubject(id){
+  currentSubjectId = id;
+  go('subjectDetail');
+}
+function openPoint(subjectId, pointId){
+  currentSubjectId = subjectId;
+  currentPointId = pointId;
+  go('pointDetail');
+}
+function openArchiveFromSubjects(){
+  stack = ['today', 'subjects', 'archive'];
+  current = 'archive';
+  navAnim = 'push';
+  render();
+}
+
+function updateSubjectDateField(){
+  var text = document.getElementById('subjectDateText');
+  var box = document.getElementById('subjectDateField');
+  if(!text || !box) return;
+  text.textContent = subjectFormDate ? fmtDateFull(subjectFormDate) : '请选择日期';
+  box.classList.toggle('has-value', !!subjectFormDate);
+}
+function saveSubjectForm(){
+  var nameEl = document.getElementById('subjectNameInput');
+  var name = nameEl ? nameEl.value.trim() : '';
+  if(!name){ showSnack('请输入科目名称'); return; }
+  if(!subjectFormDate){ showSnack('请选择考试日期'); return; }
+  if(editingSubjectId){
+    var s = findSubject(editingSubjectId);
+    if(s){ s.name = name; s.examISO = subjectFormDate; }
+  }else{
+    subjects.push({ id: 'sub-' + Date.now().toString(36), name: name, examISO: subjectFormDate, points: [] });
+  }
+  saveKnowledge();
+  editingSubjectId = null;
+  renderKnowledgeAll();
+  back();
+  showSnack('已保存');
+}
+function updatePointExamHint(){
+  var select = document.getElementById('pointSubjectSelect');
+  var hint = document.getElementById('pointExamHint');
+  if(!select || !hint) return;
+  var s = findSubject(select.value);
+  hint.textContent = s ? '该科目考试日期：' + fmtMDISO(s.examISO) + '（还有 ' + diffISO(todayISO(), s.examISO) + ' 天）' : '';
+}
+function openPointForm(subjectId, pointId){
+  var fromManage = (current === 'subjectManage');
+  var active = getActiveSubjects();
+  if(!active.length){ showSnack('请先添加一门还没考试的科目'); return; }
+  var select = document.getElementById('pointSubjectSelect');
+  if(!select) return;
+  select.innerHTML = active.map(function(s){
+    return '<option value="' + s.id + '">' + esc(s.name) + '</option>';
+  }).join('');
+  var sourceSubject = subjectId ? findSubject(subjectId) : null;
+  var editingPoint = (sourceSubject && pointId) ? findPoint(sourceSubject, pointId) : null;
+  editingPointId = editingPoint ? editingPoint.id : null;
+  editingPointSubjectId = editingPoint ? sourceSubject.id : null;
+  var preset = (sourceSubject && active.some(function(s){ return s.id === sourceSubject.id; }))
+    ? sourceSubject.id
+    : (currentSubjectId || active[0].id);
+  if(!active.some(function(s){ return s.id === preset; })) preset = active[0].id;
+  select.value = preset;
+  var titleEl = document.getElementById('pointTitleInput');
+  var noteEl = document.getElementById('pointNoteInput');
+  if(editingPoint){
+    titleEl.value = editingPoint.title;
+    noteEl.value = editingPoint.note || '';
+  }else{
+    titleEl.value = '';
+    noteEl.value = '';
+  }
+  var formTitle = document.getElementById('pointFormTitle');
+  if(formTitle) formTitle.textContent = editingPoint ? '编辑知识点' : '添加知识点';
+  var saveBtn = document.getElementById('pointSaveBtn');
+  if(saveBtn) saveBtn.textContent = editingPoint ? '保存修改' : '保存';
+  updatePointExamHint();
+  if(fromManage){
+    stack = ['today', 'subjects', 'subjectDetail', 'subjectManage', 'addPoint'];
+    current = 'addPoint';
+    navAnim = 'push';
+    render();
+  }else{
+    go('addPoint');
+  }
+}
+function editPoint(subjectId, pointId){
+  openPointForm(subjectId, pointId);
+}
+function deletePoint(subjectId, pointId){
+  var s = findSubject(subjectId);
+  var p = s ? findPoint(s, pointId) : null;
+  if(!p) return;
+  if(!confirm('删除知识点「' + p.title + '」？')) return;
+  s.points = s.points.filter(function(x){ return x.id !== p.id; });
+  if(currentPointId === p.id) currentPointId = null;
+  saveKnowledge();
+  renderKnowledgeAll();
+  showSnack('已删除');
+}
+function savePointForm(){
+  var select = document.getElementById('pointSubjectSelect');
+  var titleEl = document.getElementById('pointTitleInput');
+  var noteEl = document.getElementById('pointNoteInput');
+  var title = titleEl ? titleEl.value.trim() : '';
+  var note = noteEl ? noteEl.value.trim() : '';
+  if(!select || !select.value){ showSnack('请选择科目'); return; }
+  if(!title){ showSnack('请输入知识点'); return; }
+  var target = findSubject(select.value);
+  if(!target){ showSnack('科目不存在'); return; }
+  if(editingPointId){
+    var source = findSubject(editingPointSubjectId);
+    var p = source ? findPoint(source, editingPointId) : null;
+    if(!p){ showSnack('知识点不存在'); return; }
+    p.title = title;
+    p.note = note;
+    if(source.id !== target.id){
+      source.points = source.points.filter(function(x){ return x.id !== p.id; });
+      target.points.push(p);
+    }
+    saveKnowledge();
+    currentSubjectId = target.id;
+    currentPointId = null;
+    editingPointId = null;
+    editingPointSubjectId = null;
+    renderKnowledgeAll();
+    back();
+    showSnack('已保存修改');
+    return;
+  }
+  target.points.push({
+    id: 'pt-' + Date.now().toString(36),
+    title: title, note: note,
+    anchorISO: todayISO(), step: 0, postponedTo: null,
+    doneCount: 0, forgotCount: 0, lastReviewed: null
+  });
+  saveKnowledge();
+  currentSubjectId = target.id;
+  currentPointId = null;
+  renderKnowledgeAll();
+  back();
+  showSnack('已添加，明天开始第一次复习');
+}
+function highlightCalendar(dateStr){
+  var cells = document.querySelectorAll('.cal-grid .cal-cell');
+  for(var i = 0; i < cells.length; i++) cells[i].classList.remove('sel');
+  var m = /^2026-12-(\d{1,2})$/.exec(dateStr || '');
+  if(!m) return;
+  var day = Number(m[1]);
+  for(var j = 0; j < cells.length; j++){
+    if(Number(cells[j].textContent.trim()) === day){ cells[j].classList.add('sel'); break; }
+  }
+}
+document.querySelector('.cal-grid').addEventListener('click', function(e){
+  var cell = e.target.closest('.cal-cell');
+  if(!cell) return;
+  var day = cell.textContent.trim();
+  if(!/^\d+$/.test(day)) return;
+  pickedDate = '2026-12-' + pad2(Number(day));
+  highlightCalendar(pickedDate);
+});
+
+/* ================= 交互绑定 ================= */
+document.addEventListener('click', function(e){
+  if(e.target.closest('.icon-btn') || e.target.closest('.nav-item')) return;
+  var termEl = e.target.closest('[data-term]');
+  if(termEl){
+    openTerm(termEl.dataset.term);
+    return;
+  }
+  var groupEl = e.target.closest('[data-group]');
+  if(groupEl){
+    openGroup(groupEl.dataset.group);
+    return;
+  }
+  var subjectEl = e.target.closest('[data-subject]');
+  if(subjectEl){
+    openSubject(subjectEl.dataset.subject);
+    return;
+  }
+  var pointEl = e.target.closest('[data-point]');
+  if(pointEl){
+    openPoint(pointEl.dataset.pointSubject, pointEl.dataset.point);
+    return;
+  }
+  var delEl = e.target.closest('[data-del]');
+  if(delEl){
+    deletePoemById(delEl.dataset.del);
+    return;
+  }
+  var poemEl = e.target.closest('[data-poem]');
+  if(poemEl){
+    openPoemWithHero(poemEl.dataset.poem, poemEl);
+    return;
+  }
+  var goEl = e.target.closest('[data-go]');
+  if(goEl) go(goEl.dataset.go);
+});
+
+$$('.nav-item').forEach(function(el){
+  el.addEventListener('click', function(){
+    stack = [el.dataset.root];
+    current = el.dataset.root;
+    navAnim = 'fade';
+    render();
+  });
+});
+
+$('#jump').addEventListener('change', function(e){
+  var v = e.target.value;
+  if(v === 'datePicker'){
+    openSubjectForm(false);
+    openDatePicker();
+    return;
+  }
+  if(v === 'addSubject'){
+    openSubjectForm(false);
+    return;
+  }
+  if(v === 'addPoint'){
+    openPointForm(currentSubjectId);
+    return;
+  }
+  if(v === 'addWordGroup'){
+    openImportWizard();
+    return;
+  }
+  if(v === 'addPoem'){
+    openPoemForm();
+    return;
+  }
+  if(v === 'termDetail'){
+    if(!currentTermId && terms.length) currentTermId = terms[0].id;
+    stack = ['terms', 'termDetail'];
+    current = 'termDetail';
+    navAnim = 'fade';
+    fillTermDetail(currentTermId);
+    render();
+    return;
+  }
+  if(v === 'termForm'){
+    openTermForm(null, false);
+    return;
+  }
+  if(v === 'poemDetail'){
+    fillPoemDetail(poems.length ? poems[0].id : null);
+    stack = ['poems', 'poemDetail'];
+    current = 'poemDetail';
+    navAnim = 'fade';
+    render();
+    return;
+  }
+  if(v === 'wordReview'){
+    prepareReviewDemo();
+    closeDatePicker();
+    stack = ['words', 'wordReview'];
+    current = 'wordReview';
+    navAnim = 'fade';
+    render();
+    return;
+  }
+  if(v === 'subjectDetail' && !currentSubjectId){
+    currentSubjectId = 'data';
+  }
+  if(v === 'pointDetail'){
+    currentSubjectId = 'data';
+    currentPointId = 'hash';
+  }
+  closeDatePicker();
+  stack = (CHAINS[v] || ['poems']).slice();
+  current = v;
+  navAnim = 'fade';
+  render();
+});
+
+$('#annoToggle').addEventListener('change', function(e){
+  document.body.classList.toggle('show-anno', e.target.checked);
+});
+
+$('#datePickerOverlay').addEventListener('click', function(e){
+  if(e.target.id === 'datePickerOverlay') closeDatePicker();
+});
+
+function resetDemoData(){
+  if(!confirm('清空本机保存的诗词、六级单词和知识点数据，恢复示例数据？')) return;
+  try{
+    localStorage.removeItem(POEM_KEY);
+    localStorage.removeItem(GROUP_KEY);
+    localStorage.removeItem(KNOW_KEY);
+    localStorage.removeItem(TERM_KEY);
+    localStorage.removeItem(WORD_EXAM_KEY);
+    localStorage.removeItem(NOTIFY_KEY);
+    localStorage.removeItem('yiquxian.lastNotify');
+  }catch(err){ console.warn(err); }
+  location.reload();
+}
+
+document.addEventListener('keydown', function(e){
+  if(current !== 'wordReview' || reviewFinished) return;
+  if(e.key === 'ArrowRight'){ e.preventDefault(); nextWord(); }
+  else if(e.key === 'ArrowLeft'){ e.preventDefault(); prevWord(); }
+});
+
+window.androidBack = function(){
+  if(!$('#datePickerOverlay').hidden){ closeDatePicker(); return true; }
+  if(stack.length > 1){ back(); return true; }
+  return false;
+};
+
+renderPoems();
+renderWordHome();
+renderTerms();
+render();
+renderNotifySwitch();
+maybeNotifyDue();
+</script>
+</body>
+</html>

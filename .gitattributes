@@ -1,0 +1,5 @@
+# 保证 gradlew 在 Linux/macOS 上可执行
+gradlew text eol=lf
+
+*.png binary
+*.jar binary

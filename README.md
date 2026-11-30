@@ -20,6 +20,16 @@
 | :---: | :---: | :---: |
 | ![今日复习](screenshots/screen_today.jpg) | ![六级单词](screenshots/screen_words.jpg) | ![术语库](screenshots/screen_terms.jpg) |
 
+## 下载安装
+
+**Android**：扫码下载，或从 [Releases](https://github.com/yeningjie/finalapp2/releases/latest) 下载 APK。
+
+[![Android 版下载二维码](screenshots/download_qr.png)](https://github.com/yeningjie/finalapp2/releases/latest)
+
+扫码后若微信拦截下载，请点右上角菜单 →「在浏览器打开」，下载后点击安装（需允许安装未知来源应用）。
+
+要求 Android 7.0（API 24）及以上。
+
 ## 构建
 
 构建需要 JDK 17+。如果终端 `JAVA_HOME` 指向 JDK 8，请先切换到 JDK 17/21。

@@ -8,6 +8,7 @@
 * **术语库**：记录计算机概念 / 简称、英文全称、中文含义和解释，支持关键词查询
 * **诗词集**：收藏喜欢的诗词，标题卡片 + 详情页
 * **六级单词**：按天导入单词组，中文遮挡复习，支持记录位置、下次继续
+* **自由考试日期**：科目和六级考试日期支持任意年 / 月 / 日选择
 * **统一管理**：单词组、知识点、诗词、术语都有独立管理页，编辑 / 删除只在管理页进行
 * **本地持久化**：所有增删改即时写入本地存储，退出 App、杀进程后重开数据仍在
 * **离线可用**：不申请网络权限，所有数据只存在手机本地
@@ -16,9 +17,9 @@
 
 **Android**：扫码直接下载 APK，或从 [Releases](https://github.com/yeningjie/finalapp2/releases/latest) 下载。
 
-[![Android APK 下载二维码](screenshots/download_qr.png)](https://github.com/yeningjie/finalapp2/releases/download/v1.1/yiquxian.apk)
+[![Android APK 下载二维码](screenshots/download_qr.png)](https://github.com/yeningjie/finalapp2/releases/download/v1.2/yiquxian.apk)
 
-直接下载：[yiquxian.apk](https://github.com/yeningjie/finalapp2/releases/download/v1.1/yiquxian.apk)
+直接下载：[yiquxian.apk](https://github.com/yeningjie/finalapp2/releases/download/v1.2/yiquxian.apk)
 
 扫码后若微信拦截下载，请点右上角菜单 →「在浏览器打开」，下载后点击安装（需允许安装未知来源应用）。
 
@@ -53,4 +54,4 @@ app/build/outputs/apk/debug/app-debug.apk
 
 本应用不申请网络权限，不收集、不上传任何数据。所有内容仅保存在设备本地，卸载应用即清除。
 
-包名：`com.yeningjie.yiquxian`　版本：`1.1`
+包名：`com.yeningjie.yiquxian`　版本：`1.2`

@@ -489,6 +489,10 @@ body.show-anno .anno{display:block}
   box-shadow:0 12px 40px rgba(29,27,32,.28)}
 .dlg-title{font-size:20px;font-weight:500;color:var(--on-surface)}
 .dlg-sub{font-size:12px;color:var(--on-surface-variant);margin:6px 0 12px}
+.cal-nav{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.cal-nav-btn{width:28px;height:28px;border:none;border-radius:50%;background:transparent;
+  color:var(--primary);font-size:18px;line-height:1;display:grid;place-items:center;padding:0;cursor:pointer}
+.cal-nav-btn:active{background:var(--primary-container)}
 .cal-head{display:grid;grid-template-columns:repeat(7,1fr);margin-bottom:2px}
 .cal-head span{height:24px;display:grid;place-items:center;font-size:10px;color:var(--on-surface-variant)}
 .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
@@ -1249,7 +1253,7 @@ html.app-mode #notifyTile{display:none}
               </div>
               <div class="tile-main">
                 <div class="item-title">关于忆曲线</div>
-                <div class="item-sub">版本 1.1 · 离线复习提醒</div>
+                <div class="item-sub">版本 1.2 · 离线复习提醒</div>
               </div>
               <span class="chev">›</span>
             </div>
@@ -1285,29 +1289,17 @@ html.app-mode #notifyTile{display:none}
     <div class="overlay" id="datePickerOverlay" hidden>
       <div class="dialog">
         <div class="dlg-title" id="datePickerTitle">选择考试日期</div>
-        <div class="dlg-sub">2026年12月　‹　›</div>
+        <div class="dlg-sub cal-nav">
+          <button class="cal-nav-btn" onclick="changeCalYear(-1)" aria-label="上一年">«</button>
+          <button class="cal-nav-btn" onclick="changeCalMonth(-1)" aria-label="上个月">‹</button>
+          <span id="calMonthLabel">2026年12月</span>
+          <button class="cal-nav-btn" onclick="changeCalMonth(1)" aria-label="下个月">›</button>
+          <button class="cal-nav-btn" onclick="changeCalYear(1)" aria-label="下一年">»</button>
+        </div>
         <div class="cal-head">
           <span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span>
         </div>
-        <div class="cal-grid">
-          <span class="cal-cell"></span><span class="cal-cell"></span>
-          <span class="cal-cell"><span>1</span></span><span class="cal-cell"><span>2</span></span>
-          <span class="cal-cell"><span>3</span></span><span class="cal-cell"><span>4</span></span>
-          <span class="cal-cell"><span>5</span></span><span class="cal-cell"><span>6</span></span>
-          <span class="cal-cell"><span>7</span></span><span class="cal-cell"><span>8</span></span>
-          <span class="cal-cell"><span>9</span></span><span class="cal-cell"><span>10</span></span>
-          <span class="cal-cell"><span>11</span></span><span class="cal-cell"><span>12</span></span>
-          <span class="cal-cell"><span>13</span></span><span class="cal-cell"><span>14</span></span>
-          <span class="cal-cell"><span>15</span></span><span class="cal-cell sel"><span>16</span></span>
-          <span class="cal-cell"><span>17</span></span><span class="cal-cell"><span>18</span></span>
-          <span class="cal-cell"><span>19</span></span><span class="cal-cell"><span>20</span></span>
-          <span class="cal-cell"><span>21</span></span><span class="cal-cell"><span>22</span></span>
-          <span class="cal-cell"><span>23</span></span><span class="cal-cell"><span>24</span></span>
-          <span class="cal-cell"><span>25</span></span><span class="cal-cell"><span>26</span></span>
-          <span class="cal-cell"><span>27</span></span><span class="cal-cell"><span>28</span></span>
-          <span class="cal-cell"><span>29</span></span><span class="cal-cell"><span>30</span></span>
-          <span class="cal-cell"><span>31</span></span><span class="cal-cell"></span><span class="cal-cell"></span>
-        </div>
+        <div class="cal-grid" id="calGrid"></div>
         <div class="dlg-actions">
           <button class="btn text" onclick="closeDatePicker()">取消</button>
           <button class="btn text" onclick="pickDate()">确定</button>
@@ -1447,16 +1439,20 @@ function openSubjectForm(isEdit){
 }
 
 var datePickerMode = 'subject';
+var calYear = 2026;
+var calMonth = 12;
 function openDatePicker(mode){
   datePickerMode = mode || 'subject';
   var title = document.getElementById('datePickerTitle');
   if(title) title.textContent = datePickerMode === 'wordExam' ? '选择六级考试日期' : '选择考试日期';
-  if(datePickerMode === 'wordExam'){
-    pickedDate = wordExam || WORD_EXAM_DEFAULT;
-  }else{
-    pickedDate = subjectFormDate || pickedDate || '2026-12-16';
-  }
-  highlightCalendar(pickedDate);
+  var initial = datePickerMode === 'wordExam'
+    ? (wordExam || WORD_EXAM_DEFAULT)
+    : (subjectFormDate || todayISO());
+  pickedDate = initial;
+  var p = pickedDate.split('-');
+  calYear = Number(p[0]);
+  calMonth = Number(p[1]);
+  renderCalendar();
   $('#datePickerOverlay').hidden = false;
 }
 function closeDatePicker(){ $('#datePickerOverlay').hidden = true; }
@@ -3119,23 +3115,50 @@ function savePointForm(){
   back();
   showSnack('已添加，明天开始第一次复习');
 }
-function highlightCalendar(dateStr){
-  var cells = document.querySelectorAll('.cal-grid .cal-cell');
-  for(var i = 0; i < cells.length; i++) cells[i].classList.remove('sel');
-  var m = /^2026-12-(\d{1,2})$/.exec(dateStr || '');
-  if(!m) return;
-  var day = Number(m[1]);
-  for(var j = 0; j < cells.length; j++){
-    if(Number(cells[j].textContent.trim()) === day){ cells[j].classList.add('sel'); break; }
+function renderCalendar(){
+  var label = document.getElementById('calMonthLabel');
+  if(label) label.textContent = calYear + '年' + calMonth + '月';
+  var grid = document.getElementById('calGrid');
+  if(!grid) return;
+  var first = new Date(calYear, calMonth - 1, 1).getDay();
+  var days = new Date(calYear, calMonth, 0).getDate();
+  var html = '';
+  var i;
+  for(i = 0; i < first; i++) html += '<span class="cal-cell"></span>';
+  for(i = 1; i <= days; i++){
+    var iso = calYear + '-' + pad2(calMonth) + '-' + pad2(i);
+    html += '<span class="cal-cell' + (pickedDate === iso ? ' sel' : '') + '" data-date="' + iso + '"><span>' + i + '</span></span>';
   }
+  grid.innerHTML = html;
 }
-document.querySelector('.cal-grid').addEventListener('click', function(e){
+function setCalendarDate(iso){
+  pickedDate = iso;
+  var p = iso.split('-');
+  calYear = Number(p[0]);
+  calMonth = Number(p[1]);
+  renderCalendar();
+}
+function changeCalMonth(delta){
+  var m = calMonth + delta;
+  var y = calYear;
+  if(m < 1){ m = 12; y--; }
+  if(m > 12){ m = 1; y++; }
+  calYear = y;
+  calMonth = m;
+  var prefix = calYear + '-' + pad2(calMonth) + '-';
+  if(!pickedDate || pickedDate.indexOf(prefix) !== 0) pickedDate = prefix + '01';
+  renderCalendar();
+}
+function changeCalYear(delta){
+  calYear += delta;
+  var prefix = calYear + '-' + pad2(calMonth) + '-';
+  if(!pickedDate || pickedDate.indexOf(prefix) !== 0) pickedDate = prefix + '01';
+  renderCalendar();
+}
+document.getElementById('calGrid').addEventListener('click', function(e){
   var cell = e.target.closest('.cal-cell');
-  if(!cell) return;
-  var day = cell.textContent.trim();
-  if(!/^\d+$/.test(day)) return;
-  pickedDate = '2026-12-' + pad2(Number(day));
-  highlightCalendar(pickedDate);
+  if(!cell || !cell.dataset.date) return;
+  setCalendarDate(cell.dataset.date);
 });
 
 /* ================= 交互绑定 ================= */

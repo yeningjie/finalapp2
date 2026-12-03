@@ -658,7 +658,7 @@
       reviewKey = key;
       review = {
         phase: 'active', queue: buildQueue(params || {}), index: 0, rating: false,
-        undo: [], stats: { easy: 0, normal: 0, hard: 0 }
+        stats: { easy: 0, normal: 0, hard: 0 }
       };
     }
     return review;
@@ -713,12 +713,8 @@
             + '<button class="diff-btn normal" data-action="reviewRate" data-diff="normal">一般<small>按计划推进</small></button>'
             + '<button class="diff-btn hard" data-action="reviewRate" data-diff="hard">吃力<small>' + P.shortDays() + ' 天后再见</small></button>'
             + '</div></div>'
-          : '<div class="reveal-btn"><button class="btn btn-primary btn-wide" data-action="reviewFinish">' + ui.icon('check') + '完成复习</button>'
-            + '<div class="review-hint" style="margin-top:10px">自己复习完后点这里，再选择这次的感受</div></div>')
+          : '<div class="reveal-btn"><button class="btn btn-primary btn-wide" data-action="reviewFinish">' + ui.icon('check') + '完成复习</button></div>')
         + '</div></div>'
-        + '<div class="review-actions">'
-        + '<button class="btn btn-sm btn-ghost" data-action="reviewUndo"' + (r.undo.length ? '' : ' disabled') + '>撤销上一步</button>'
-        + '<span class="review-hint" style="text-align:right">进度已保存在本机</span></div>'
         + '</div>';
     }
   };
@@ -988,9 +984,7 @@
     var item = currentReviewItem();
     if(!item) return;
     var diff = ds.diff || 'normal';
-    var snap = P.pointSnapshot(item.point);
     P.applyPointReview(item.course, item.point, diff);
-    review.undo.push({ index: review.index, snapshot: snap, diff: diff });
     review.stats[diff] = (review.stats[diff] || 0) + 1;
     review.index++;
     review.rating = false;
@@ -999,21 +993,6 @@
       review.phase = 'done';
       ui.refreshChrome();
     }
-    ui.rerender();
-  };
-  YX.actions.reviewUndo = function(){
-    if(!review || !review.undo.length) return;
-    var last = review.undo.pop();
-    var q = review.queue[last.index];
-    if(!q) return;
-    var p = D.pointById(q.pointId);
-    if(p) P.restorePoint(p, last.snapshot);
-    review.stats[last.diff] = Math.max(0, (review.stats[last.diff] || 0) - 1);
-    review.index = last.index;
-    review.rating = true;
-    review.phase = 'active';
-    YX.save();
-    ui.refreshChrome();
     ui.rerender();
   };
   YX.actions.reviewAgain = function(){

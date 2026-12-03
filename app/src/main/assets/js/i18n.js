@@ -228,7 +228,6 @@
     "预计": ["Estimated", "Dự kiến"],
     "开始复习": ["Start review", "Bắt đầu ôn"],
     "完成复习": ["Finish review", "Hoàn thành ôn tập"],
-    "自己复习完后点这里，再选择这次的感受": ["Tap here when you have finished reviewing, then rate how it felt.", "Nhấn ở đây sau khi ôn xong, rồi chọn cảm nhận."],
     "这次复习感觉如何？": ["How did this review feel?", "Lần ôn này bạn thấy thế nào?"],
     "复习时会直接显示这里的内容；如果只当提醒用，可以留空。": ["This content is shown directly during review; leave it empty if you only need a reminder.", "Nội dung này được hiển thị trực tiếp khi ôn; có thể để trống nếu chỉ cần nhắc."],
     "显示答案": ["Show answer", "Hiện đáp án"],

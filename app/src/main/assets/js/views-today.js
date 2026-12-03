@@ -210,7 +210,6 @@
       var startBtn = c.total > 0
         ? '<button class="btn btn-primary" data-action="startTodayReview">' + ui.icon('play') + '开始今日复习</button>'
         : '<button class="btn btn-primary" data-action="tab" data-tab="focus">' + ui.icon('clock') + '去自习</button>';
-      var courseBtn = '<button class="btn btn-ghost" data-action="tab" data-tab="courses">' + ui.icon('courses') + '课程</button>';
       var tabs = [
         { key: 'all', label: '全部' }, { key: 'courses', label: '课程' }, { key: 'words', label: '六级' }
       ];
@@ -228,7 +227,7 @@
           + '<div class="hero-eyebrow">' + (c.total > 0 ? F.fmtTodayFull() + ' · 今日复习' : F.greeting() + ' · ' + F.fmtTodayFull()) + '</div>'
           + '<div class="hero-title">' + heroTitle + '</div>'
           + '<div class="hero-sub">' + heroSub + '</div>'
-          + '<div class="hero-actions">' + startBtn + courseBtn + '</div>'
+          + '<div class="hero-actions">' + startBtn + '</div>'
           + '</div>'
           + '<div class="stat-grid two" style="margin-top:12px">'
           + '<div class="' + courseStatClass + '"><span>今日到期</span><b>' + c.today + '</b><small>项</small></div>'

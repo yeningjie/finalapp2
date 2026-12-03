@@ -575,7 +575,7 @@ svg{display:block}
   position:relative;overflow:hidden;
   background:linear-gradient(180deg,#FFFFFF,#FDFCFF);
   border:1px solid var(--line);border-radius:26px;padding:23px;
-  box-shadow:var(--shadow-lg);min-height:360px;display:flex;flex-direction:column;margin-top:18px;
+  box-shadow:var(--shadow-lg);display:flex;flex-direction:column;margin-top:18px;
 }
 .review-card::before{
   content:"";position:absolute;left:0;right:0;top:0;height:3px;
@@ -606,8 +606,6 @@ svg{display:block}
 .diff-btn.easy{background:var(--teal-soft);border-color:#C4EAE3;color:var(--teal-strong)}
 .diff-btn.normal{background:var(--primary-soft);border-color:var(--primary-line);color:var(--primary-strong)}
 .diff-btn.hard{background:var(--amber-soft);border-color:var(--amber-line);color:#8A5A00}
-.review-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px}
-.review-hint{font-size:11.5px;color:var(--muted);text-align:center;line-height:1.7}
 .review-done{
   background:linear-gradient(180deg,#FFFFFF,#FDFCFF);border:1px solid var(--line);border-radius:26px;padding:32px 22px;
   text-align:center;box-shadow:var(--shadow-lg);margin-top:16px;

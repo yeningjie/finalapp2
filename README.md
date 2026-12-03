@@ -28,9 +28,9 @@
 
 **Android**：扫码直接下载 APK，或从 [Releases](https://github.com/yeningjie/forgetting_curve_app/releases/latest) 下载。
 
-[![Android APK 下载二维码](screenshots/download_qr.png)](https://github.com/yeningjie/forgetting_curve_app/releases/download/v2.1/yiquxian.apk)
+[![Android APK 下载二维码](screenshots/download_qr.png)](https://github.com/yeningjie/forgetting_curve_app/releases/download/v2.2/yiquxian.apk)
 
-直接下载：[yiquxian.apk](https://github.com/yeningjie/forgetting_curve_app/releases/download/v2.1/yiquxian.apk)
+直接下载：[yiquxian.apk](https://github.com/yeningjie/forgetting_curve_app/releases/download/v2.2/yiquxian.apk)
 
 扫码后若微信拦截下载，请点右上角菜单 →「在浏览器打开」，下载后点击安装（需允许安装未知来源应用）。
 
@@ -76,5 +76,6 @@ app/build/outputs/apk/debug/app-debug.apk
 
 本应用不申请网络权限，不收集、不上传任何数据。所有内容仅保存在设备本地，卸载应用即清除。
 
-包名：`com.yeningjie.yiquxian`　版本：`2.1`（versionCode 5）
+包名：`com.yeningjie.yiquxian`　版本：`2.2`（versionCode 6）
+
 

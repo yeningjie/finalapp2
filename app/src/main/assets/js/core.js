@@ -1224,6 +1224,15 @@
     try{ b.syncReminders(JSON.stringify(reminderSnapshot())); }
     catch(err){ console.warn('同步原生提醒失败', err); }
   }
+  /* 读取 Android 端的提醒状态：精确闹钟、电池优化、下次提醒时间 */
+  function nativeStatus(){
+    var b = nativeBridge();
+    if(!b || !b.reminderStatus) return null;
+    try{
+      var v = JSON.parse(String(b.reminderStatus()));
+      return v && typeof v === 'object' ? v : null;
+    }catch(err){ return null; }
+  }
   function buildSummary(dateISO, sample){
     var sec = sample ? 80 * 60 : secondsOnDate(dateISO);
     if(sec <= 0 && !sample && !state.settings.notifyNoRecord) return null;
@@ -1359,7 +1368,7 @@
   YX.notify = {
     supported: notifySupported, permission: notifyPermission,
     isNative: isNativeApp, requestPermission: requestNotifyPermission,
-    syncNative: syncNative,
+    syncNative: syncNative, status: nativeStatus,
     buildSummary: buildSummary,
     buildMorning: buildMorningReview, buildEvening: buildEveningReview,
     morningText: morningDisplay, eveningText: eveningDisplay,

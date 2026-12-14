@@ -4,11 +4,14 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.DialogInterface;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.view.View;
 import android.webkit.JavascriptInterface;
 import android.webkit.JsResult;
@@ -145,6 +148,66 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public String reminderStatus(){
+            return ReminderScheduler.statusJson(MainActivity.this);
+        }
+
+        /** 打开系统里本应用的通知设置，用于权限被关闭后重新开启 */
+        @JavascriptInterface
+        public void openNotificationSettings(){
+            runOnUiThread(new Runnable(){
+                @Override
+                public void run(){
+                    try{
+                        Intent i = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+                        i.putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
+                        startActivity(i);
+                    }catch(Exception err){
+                        try{
+                            startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    Uri.parse("package:" + getPackageName())));
+                        }catch(Exception ignored){}
+                    }
+                }
+            });
+        }
+
+        /** 申请精确闹钟权限（Android 12+ 部分系统需要手动允许） */
+        @JavascriptInterface
+        public void openExactAlarmSettings(){
+            runOnUiThread(new Runnable(){
+                @Override
+                public void run(){
+                    if(Build.VERSION.SDK_INT < 31) return;
+                    try{
+                        Intent i = new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                                Uri.parse("package:" + getPackageName()));
+                        startActivity(i);
+                    }catch(Exception ignored){}
+                }
+            });
+        }
+
+        /** 引导关闭电池优化，减少后台提醒被系统清理 */
+        @JavascriptInterface
+        public void requestIgnoreBattery(){
+            runOnUiThread(new Runnable(){
+                @Override
+                public void run(){
+                    if(Build.VERSION.SDK_INT < 23) return;
+                    try{
+                        Intent i = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                                Uri.parse("package:" + getPackageName()));
+                        startActivity(i);
+                    }catch(Exception err){
+                        try{ startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)); }
+                        catch(Exception ignored){}
+                    }
+                }
+            });
+        }
+
+        @JavascriptInterface
         public void showNotification(String title, String body, String tag){
             int id = 9199;
             if(tag != null && tag.length() > 0){
@@ -152,6 +215,13 @@ public class MainActivity extends Activity {
             }
             NotificationHelper.showCustom(MainActivity.this, title, body, id);
         }
+    }
+
+    @Override
+    protected void onResume(){
+        super.onResume();
+        // 回到应用时重排一次闹钟，并补发当天因为省电策略被漏掉的提醒
+        ReminderScheduler.reschedule(this);
     }
 
     @Override

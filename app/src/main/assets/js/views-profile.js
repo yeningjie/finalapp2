@@ -70,6 +70,39 @@
   };
 
   /* ---------------- 通知设置 ---------------- */
+  function pad2(n){ return (n < 10 ? '0' : '') + n; }
+  function timeText(ts){
+    if(!ts) return '未安排';
+    var d = new Date(Number(ts));
+    if(isNaN(d.getTime())) return '未安排';
+    var today = new Date();
+    var tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+    var day;
+    if(d.toDateString() === today.toDateString()) day = '今天';
+    else if(d.toDateString() === tomorrow.toDateString()) day = '明天';
+    else day = (d.getMonth() + 1) + '月' + d.getDate() + '日';
+    return day + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  }
+  function nativeDiagCard(morningOn, eveningOn){
+    var st = YX.notify.status ? YX.notify.status() : null;
+    if(!st) return '';
+    var channelBad = st.channel === 0;
+    var rows = '<div class="note-list" style="margin-top:10px">'
+      + '<div class="note-row"><span>早上 9:00</span><b>' + (morningOn ? timeText(st.nextMorning) : '已关闭') + '</b></div>'
+      + '<div class="note-row"><span>晚上 22:30</span><b>' + (eveningOn ? timeText(st.nextEvening) : '已关闭') + '</b></div>'
+      + '<div class="note-row"><span>精确闹钟</span><b>' + (st.exact ? '可用' : '未允许') + '</b></div>'
+      + '<div class="note-row"><span>电池优化</span><b>' + (st.batteryIgnored ? '不受限制' : '可能限制后台') + '</b></div>'
+      + '<div class="note-row"><span>通知渠道</span><b>' + (channelBad ? '已关闭' : '正常') + '</b></div></div>';
+    var buttons = '<div class="btn-row" style="margin-top:12px;flex-wrap:wrap">'
+      + (!st.exact ? '<button class="btn btn-sm btn-tonal" data-action="openExactAlarmSettings">允许精确闹钟</button>' : '')
+      + (!st.batteryIgnored ? '<button class="btn btn-sm btn-tonal" data-action="requestBatteryIgnore">关闭电池优化</button>' : '')
+      + '<button class="btn btn-sm btn-outline" data-action="openSystemNotifySettings">系统通知设置</button></div>';
+    return '<div class="card" style="margin-top:12px"><div class="card-title">系统闹钟检查</div>'
+      + '<div class="card-sub">到点没收到提醒时，看这里的状态就知道被哪一环拦住了。</div>'
+      + rows + buttons
+      + (channelBad ? '<div class="info-box danger" style="margin-top:12px">通知渠道被系统关闭了，请在「系统通知设置」里重新打开「学习提醒」。</div>' : '')
+      + '</div>';
+  }
   YX.views.notifySettings = {
     topbar: function(){ return { title: '通知设置' }; },
     render: function(){
@@ -111,6 +144,7 @@
         + (perm === 'denied' ? '<div class="info-box danger" style="margin-top:12px">通知权限已被阻止。请点击浏览器地址栏左侧的站点图标，把「通知」改为允许，然后刷新页面。Android 版本会提供跳转系统设置的入口。</div>' : '')
         + (perm === 'unsupported' ? '<div class="info-box amber" style="margin-top:12px">当前浏览器不支持系统通知，仍可正常使用其他功能。</div>' : '')
         + '</div>'
+        + (native ? nativeDiagCard(morningOn, eveningOn) : '')
         + '<div class="card" style="margin-top:12px"><div class="row-between"><div>'
         + '<div class="card-title">没有学习记录时也提醒</div>'
         + '<div class="card-sub">默认关闭；关闭时零时长的一天不会发送通知。</div></div>'
@@ -279,14 +313,14 @@
         + '<div class="card" style="text-align:center;padding:26px 20px">'
         + '<span class="avatar" style="width:64px;height:64px;border-radius:22px;font-size:24px;margin:0 auto 12px">忆</span>'
         + '<div class="card-title" style="font-size:20px">忆曲线</div>'
-        + '<div class="card-sub">长期记忆与日常学习 · 网页版 2.0 预览</div></div>'
+        + '<div class="card-sub">长期记忆与日常学习 · Android 2.4</div></div>'
         + '<div class="card" style="margin-top:12px"><div class="card-title">它是什么</div>'
         + '<div class="desc-text" style="margin-top:8px">以长期记忆和日常学习为核心的学生工具：课程知识点与六级单词按间隔复习，术语与诗词独立收藏，自习模块记录真实的专注时间。复习只记录「轻松 / 一般 / 吃力」，不判断掌握率，也不排名。</div></div>'
         + '<div class="card" style="margin-top:12px"><div class="card-title">隐私</div>'
         + '<div class="card-sub">所有数据只保存在本机浏览器存储里，不上传、不联网、不收集个人信息。清除浏览器数据或卸载应用会删除内容，请提前导出备份。</div></div>'
         + '<div class="card" style="margin-top:12px"><div class="card-title">已知限制</div>'
-        + '<div class="card-sub">网页版无法在页面关闭后发送系统通知；午夜总结只在页面保持打开时生效。Android 版本会使用系统本地通知，并处理权限、精确闹钟与重启后重新排程。</div></div>'
-        + '<div class="info-box" style="margin-top:12px">当前版本为网页阶段，尚未生成 APK。你确认网页版后，才会进行 Android 通知、后台计时和打包。</div>'
+        + '<div class="card-sub">Android 版本使用系统本地通知，锁屏或切到后台也能收到；手机重启、应用更新后会自动重排。部分系统的省电策略可能拦截后台闹钟，建议在通知设置里关闭电池优化。</div></div>'
+        + '<div class="info-box" style="margin-top:12px">当前版本：Android 2.4。每日提醒（9:00、22:30）由系统闹钟触发，午夜总结默认关闭。</div>'
         + '</div>';
     }
   };
@@ -411,6 +445,27 @@
     var ok = YX.notify.sendTest();
     ui.toast(ok ? '预览通知已发送' : '通知发送失败');
   };
+  function callNative(name){
+    var b = window.YXAndroid || null;
+    if(!b || typeof b[name] !== 'function'){ ui.toast('当前版本不支持该设置'); return false; }
+    try{ b[name](); return true; }catch(err){ return false; }
+  }
+  YX.actions.openSystemNotifySettings = function(){
+    if(callNative('openNotificationSettings')) ui.toast('请在系统设置里允许通知');
+  };
+  YX.actions.openExactAlarmSettings = function(){
+    if(callNative('openExactAlarmSettings')) ui.toast('请允许「闹钟和提醒」，保证 9:00 准时提醒');
+  };
+  YX.actions.requestBatteryIgnore = function(){
+    if(callNative('requestIgnoreBattery')) ui.toast('请选择允许，避免提醒被系统清理');
+  };
+  /* 从系统设置返回后刷新状态 */
+  document.addEventListener('visibilitychange', function(){
+    if(document.hidden) return;
+    try{
+      if(ui.current && ui.current().name === 'notifySettings') ui.rerender();
+    }catch(err){}
+  });
   YX.actions.exportBackup = function(){
     var text = YX.backup.exportBundle();
     var d = new Date();

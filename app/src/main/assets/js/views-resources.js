@@ -120,9 +120,9 @@
         ? '<button class="chip' + (termCategory === '__none' ? ' active' : '') + '" data-action="termCat" data-cat="__none">未分类</button>' : '')
       + '<button class="chip' + (termFavOnly ? ' active' : '') + '" data-action="termFavFilter">' + ui.icon('star') + ' 收藏</button>'
       + '</div>';
-    return '<div class="row-between" style="margin-bottom:10px">'
-      + '<div><div class="section-title">术语库</div><div class="section-note">缩写、全称、中文释义与说明</div></div>'
-      + '<div class="btn-row"><button class="btn btn-sm btn-outline" data-action="openTermManage">管理</button>'
+    return '<div class="row-between" style="margin-bottom:10px;align-items:flex-start;gap:10px">'
+      + '<div style="flex:1;min-width:0"><div class="section-title">术语库</div><div class="section-note">缩写、全称、中文释义与说明</div></div>'
+      + '<div class="btn-row" style="flex:0 0 auto;flex-wrap:nowrap"><button class="btn btn-sm btn-outline" data-action="openTermManage">管理</button>'
       + '<button class="btn btn-sm btn-primary" data-action="openTermForm">' + ui.icon('plus') + '添加</button></div></div>'
       + '<div class="search-box" style="margin-bottom:10px">' + ui.icon('search')
       + '<input class="search-input" id="termSearch" placeholder="搜索简称、全称、含义或分类" autocomplete="off"></div>'
@@ -143,9 +143,9 @@
     return list.map(termCard).join('');
   }
   function poemsPage(){
-    return '<div class="row-between" style="margin-bottom:10px">'
-      + '<div><div class="section-title">诗词集</div><div class="section-note">只作收藏与阅读，不进入记忆曲线</div></div>'
-      + '<div class="btn-row"><button class="btn btn-sm btn-outline" data-action="openPoemManage">管理</button>'
+    return '<div class="row-between" style="margin-bottom:10px;align-items:flex-start;gap:10px">'
+      + '<div style="flex:1;min-width:0"><div class="section-title">诗词集</div><div class="section-note">只作收藏与阅读，不进入记忆曲线</div></div>'
+      + '<div class="btn-row" style="flex:0 0 auto;flex-wrap:nowrap"><button class="btn btn-sm btn-outline" data-action="openPoemManage">管理</button>'
       + '<button class="btn btn-sm btn-primary" data-action="openPoemForm">' + ui.icon('plus') + '添加</button></div></div>'
       + '<div class="search-box" style="margin-bottom:10px">' + ui.icon('search')
       + '<input class="search-input" id="poemSearch" placeholder="搜索标题、作者或诗句" autocomplete="off"></div>'

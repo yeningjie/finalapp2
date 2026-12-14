@@ -45,6 +45,8 @@ public final class NotificationHelper {
 
     public static void showKind(Context ctx, String kind){
         if(!hasPermission(ctx)) return;
+        // 当天已经发过同一类提醒就不再重复（闹钟触发和打开应用补发共用这个标记）
+        if(ReminderScheduler.sentToday(ctx, kind)) return;
         String json = ReminderScheduler.snapshot(ctx);
         if(json == null || json.length() == 0) return;
         JSONObject root;
@@ -66,7 +68,7 @@ public final class NotificationHelper {
         }
         if(body == null) return;
         int id = "morning".equals(kind) ? 9101 : "evening".equals(kind) ? 9102 : 9103;
-        post(ctx, title, body, id);
+        if(post(ctx, title, body, id)) ReminderScheduler.markSent(ctx, kind);
     }
 
     public static void showCustom(Context ctx, String title, String body, int id){
@@ -213,7 +215,7 @@ public final class NotificationHelper {
         return overdue >= 0 && overdue <= limit;
     }
 
-    private static void post(Context ctx, String title, String body, int id){
+    private static boolean post(Context ctx, String title, String body, int id){
         ensureChannel(ctx);
         try{
             Intent intent = new Intent(ctx, MainActivity.class);
@@ -237,9 +239,14 @@ public final class NotificationHelper {
                     .setContentIntent(pi)
                     .setWhen(System.currentTimeMillis());
             NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
-            if(nm != null) nm.notify(id, builder.build());
+            if(nm != null){
+                nm.notify(id, builder.build());
+                return true;
+            }
+            return false;
         }catch(Exception err){
             // 通知失败不影响 App 使用
+            return false;
         }
     }
 
